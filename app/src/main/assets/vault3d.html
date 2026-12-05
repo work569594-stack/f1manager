@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<title>Ghar Khata 3D Vault</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #081410;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    font-family: sans-serif;
+  }
+  #gl-host {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+  }
+  canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+  }
+  #fallback {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #eaf6ef;
+    padding: 24px;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="gl-host"></div>
+<div id="fallback">Unable to initialize 3D WebGL scene. Check network or WebGL support.</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const host = document.getElementById('gl-host');
+const fallbackEl = document.getElementById('fallback');
+
+let renderer, scene, camera, controls, pmremGenerator, envRT;
+let vaultGroup, dialGroup, slotEmissiveMat, moodPointLight, dirLight, hemiLight;
+let courtyardMesh, gridRingMesh;
+let coinInstanced, coinCountActive = 0;
+let moteInstanced;
+let memberGroupContainer;
+const memberPillars = [];
+const raycaster = new THREE.Raycaster();
+const pointerNDC = new THREE.Vector2();
+
+// Pre-allocated scratch objects for lossless 60fps loop
+const _mat4 = new THREE.Matrix4();
+const _vec3 = new THREE.Vector3();
+const _scaleVec = new THREE.Vector3(1, 1, 1);
+const _quat = new THREE.Quaternion();
+const _euler = new THREE.Euler();
+const _camTargetPos = new THREE.Vector3(0, 3.6, 7.6);
+const _controlsTargetPos = new THREE.Vector3(0, 1.15, 0);
+
+let isCameraTransitioning = false;
+let isPaused = false;
+let autoRotateEnabled = true;
+let currentThemeDark = true;
+let currentMood = 'SAVING_WELL';
+let dialSpinVelocity = 0.25;
+let lastFrameTime = performance.now();
+let elapsed = 0;
+let animFrameId = null;
+
+// Seeded mote positions
+const MOTE_COUNT = 32;
+const moteSeeds = Array.from({ length: MOTE_COUNT }, (_, i) => ({
+  angle: (i / MOTE_COUNT) * Math.PI * 2 + (i % 3) * 0.4,
+  radius: 1.5 + (i % 7) * 0.48,
+  baseY: 0.4 + (i % 5) * 0.65,
+  speed: 0.22 + (i % 4) * 0.09,
+  phase: i * 0.73
+}));
+
+// Procedural CanvasTexture generators (no external assets)
+function createBrushedBumpTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 2) {
+    const v = 115 + Math.floor(Math.random() * 28);
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.fillRect(0, y, 256, 1);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  return tex;
+}
+
+function createStoneFloorTexture(dark) {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = dark ? '#0d2218' : '#ddeee3';
+  ctx.fillRect(0, 0, 512, 512);
+  const step = 64;
+  ctx.strokeStyle = dark ? 'rgba(40, 198, 126, 0.12)' : 'rgba(11, 107, 58, 0.10)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i <= 512; i += step) {
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 6);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createContactShadowTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(128, 128, 12, 128, 128, 126);
+  g.addColorStop(0, 'rgba(0,0,0,0.46)');
+  g.addColorStop(0.55, 'rgba(0,0,0,0.16)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  return new THREE.CanvasTexture(c);
+}
+
+function createBadgeTexture(initials, name, colorHex) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 256, 128);
+
+  // Pill background
+  ctx.fillStyle = 'rgba(11, 29, 20, 0.88)';
+  ctx.strokeStyle = colorHex;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.roundRect(14, 16, 228, 96, 48);
+  ctx.fill();
+  ctx.stroke();
+
+  // Circle avatar chip
+  ctx.fillStyle = colorHex;
+  ctx.beginPath();
+  ctx.arc(62, 64, 30, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 26px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(initials.slice(0, 2), 62, 65);
+
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 25px sans-serif';
+  const label = name.length > 9 ? name.slice(0, 8) + '…' : name;
+  ctx.fillText(label, 104, 65);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function getMoodHex(mood) {
+  if (mood === 'OVERSPENDING') return 0xf2593b;
+  if (mood === 'WARNING') return 0xf0a93a;
+  return 0x2fd98a;
+}
+
+function buildVaultSubject(bumpTex, shadowTex) {
+  const group = new THREE.Group();
+
+  const emeraldMat = new THREE.MeshStandardMaterial({
+    color: 0x0b6b3a,
+    roughness: 0.28,
+    metalness: 0.25,
+    bumpMap: bumpTex,
+    bumpScale: 0.008
+  });
+
+  const deepEmeraldMat = new THREE.MeshStandardMaterial({
+    color: 0x083e22,
+    roughness: 0.42,
+    metalness: 0.18
+  });
+
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: 0xf0a93a,
+    roughness: 0.22,
+    metalness: 0.88,
+    bumpMap: bumpTex,
+    bumpScale: 0.01
+  });
+
+  const darkSlateMat = new THREE.MeshStandardMaterial({
+    color: 0x1a2c23,
+    roughness: 0.65,
+    metalness: 0.15
+  });
+
+  slotEmissiveMat = new THREE.MeshStandardMaterial({
+    color: 0x2fd98a,
+    emissive: 0x2fd98a,
+    emissiveIntensity: 2.2,
+    roughness: 0.2,
+    metalness: 0.1
+  });
+
+  // 1. Stepped octagonal pedestal base
+  const pedestal = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.48, 1.62, 0.24, 8),
+    darkSlateMat
+  );
+  pedestal.position.y = 0.12;
+  pedestal.receiveShadow = true;
+  pedestal.castShadow = true;
+  group.add(pedestal);
+
+  // 2. Brass trim collar on pedestal
+  const collar = new THREE.Mesh(
+    new THREE.TorusGeometry(1.46, 0.04, 12, 32),
+    brassMat
+  );
+  collar.rotation.x = Math.PI / 2;
+  collar.position.y = 0.24;
+  group.add(collar);
+
+  // 3. Four corner brass feet
+  const footGeo = new THREE.CylinderGeometry(0.14, 0.18, 0.18, 16);
+  const footOffsets = [
+    [-0.68, 0.33, -0.58],
+    [0.68, 0.33, -0.58],
+    [-0.68, 0.33, 0.58],
+    [0.68, 0.33, 0.58]
+  ];
+  footOffsets.forEach(([x, y, z]) => {
+    const foot = new THREE.Mesh(footGeo, brassMat);
+    foot.position.set(x, y, z);
+    foot.castShadow = true;
+    group.add(foot);
+  });
+
+  // 4. Main chamfered vault body (ExtrudeGeometry with bevel)
+  const bodyShape = new THREE.Shape();
+  const bw = 0.85, bh = 0.85, r = 0.18;
+  bodyShape.moveTo(-bw + r, -bh);
+  bodyShape.lineTo(bw - r, -bh);
+  bodyShape.quadraticCurveTo(bw, -bh, bw, -bh + r);
+  bodyShape.lineTo(bw, bh - r);
+  bodyShape.quadraticCurveTo(bw, bh, bw - r, bh);
+  bodyShape.lineTo(-bw + r, bh);
+  bodyShape.quadraticCurveTo(-bw, bh, -bw, bh - r);
+  bodyShape.lineTo(-bw, -bh + r);
+  bodyShape.quadraticCurveTo(-bw, -bh, -bw + r, -bh);
+
+  const bodyGeo = new THREE.ExtrudeGeometry(bodyShape, {
+    depth: 1.28,
+    bevelEnabled: true,
+    bevelThickness: 0.08,
+    bevelSize: 0.08,
+    bevelSegments: 4
+  });
+  bodyGeo.center();
+  const vaultBody = new THREE.Mesh(bodyGeo, emeraldMat);
+  vaultBody.position.y = 1.28;
+  vaultBody.castShadow = true;
+  vaultBody.receiveShadow = true;
+  group.add(vaultBody);
+
+  // 5. Recessed front armored door plate
+  const doorGeo = new THREE.BoxGeometry(1.36, 1.36, 0.12);
+  const door = new THREE.Mesh(doorGeo, deepEmeraldMat);
+  door.position.set(0, 1.28, 0.72);
+  door.castShadow = true;
+  group.add(door);
+
+  // 6. Lathe-turned brass combination dial + 3 radial spokes
+  dialGroup = new THREE.Group();
+  dialGroup.position.set(0, 1.28, 0.82);
+
+  const dialProfile = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(0.42, 0.0),
+    new THREE.Vector2(0.42, 0.05),
+    new THREE.Vector2(0.32, 0.09),
+    new THREE.Vector2(0.18, 0.11),
+    new THREE.Vector2(0.14, 0.16),
+    new THREE.Vector2(0.0, 0.17)
+  ];
+  const dialLatheGeo = new THREE.LatheGeometry(dialProfile, 32);
+  dialLatheGeo.rotateX(Math.PI / 2);
+  const dialHub = new THREE.Mesh(dialLatheGeo, brassMat);
+  dialHub.castShadow = true;
+  dialGroup.add(dialHub);
+
+  const spokeGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.68, 12);
+  for (let s = 0; s < 3; s++) {
+    const spoke = new THREE.Mesh(spokeGeo, brassMat);
+    spoke.rotation.z = (s * Math.PI) / 3;
+    spoke.position.z = 0.09;
+    dialGroup.add(spoke);
+  }
+  group.add(dialGroup);
+
+  // 7. Curved brass handle using TubeGeometry along CatmullRomCurve3
+  const handleCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.56, 1.48, 0.78),
+    new THREE.Vector3(-0.62, 1.38, 0.92),
+    new THREE.Vector3(-0.62, 1.18, 0.92),
+    new THREE.Vector3(-0.56, 1.08, 0.78)
+  ]);
+  const handleMesh = new THREE.Mesh(
+    new THREE.TubeGeometry(handleCurve, 20, 0.032, 10, false),
+    brassMat
+  );
+  handleMesh.castShadow = true;
+  group.add(handleMesh);
+
+  // 8. Lathe-turned domed gold finial crown on vault roof
+  const domeProfile = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(0.54, 0.0),
+    new THREE.Vector2(0.50, 0.08),
+    new THREE.Vector2(0.38, 0.22),
+    new THREE.Vector2(0.18, 0.34),
+    new THREE.Vector2(0.08, 0.42),
+    new THREE.Vector2(0.0, 0.46)
+  ];
+  const domeGeo = new THREE.LatheGeometry(domeProfile, 28);
+  const dome = new THREE.Mesh(domeGeo, brassMat);
+  dome.position.y = 2.21;
+  dome.castShadow = true;
+  group.add(dome);
+
+  // 9. Top coin slot bezel + mood-reactive glowing slit
+  const slotBezel = new THREE.Mesh(
+    new THREE.BoxGeometry(0.58, 0.08, 0.18),
+    darkSlateMat
+  );
+  slotBezel.position.set(0, 2.22, 0.48);
+  group.add(slotBezel);
+
+  const slotGlow = new THREE.Mesh(
+    new THREE.BoxGeometry(0.44, 0.035, 0.07),
+    slotEmissiveMat
+  );
+  slotGlow.position.set(0, 2.26, 0.48);
+  group.add(slotGlow);
+
+  // Soft radial contact shadow flush on ground
+  const contactShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.8, 3.8),
+    new THREE.MeshBasicMaterial({
+      map: shadowTex,
+      transparent: true,
+      depthWrite: false
+    })
+  );
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.position.y = 0.004;
+  group.add(contactShadow);
+
+  return group;
+}
+
+function initScene() {
+  if (!window.WebGLRenderingContext) {
+    fallbackEl.style.display = 'flex';
+    return;
+  }
+
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  host.appendChild(renderer.domElement);
+
+  scene = new THREE.Scene();
+  pmremGenerator = new THREE.PMREMGenerator(renderer);
+  envRT = pmremGenerator.fromScene(new RoomEnvironment(), 0.04);
+  scene.environment = envRT.texture;
+
+  camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 60);
+  camera.position.copy(_camTargetPos);
+
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.copy(_controlsTargetPos);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.06;
+  controls.minDistance = 3.4;
+  controls.maxDistance = 13.5;
+  controls.maxPolarAngle = Math.PI * 0.47;
+  controls.minPolarAngle = 0.25;
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 0.65;
+
+  // Lighting: Warm directional key + Cool Hemisphere fill + mood accent light
+  hemiLight = new THREE.HemisphereLight(0xd9ecff, 0x10291c, 0.85);
+  scene.add(hemiLight);
+
+  dirLight = new THREE.DirectionalLight(0xfff1d6, 2.2);
+  dirLight.position.set(4.8, 7.5, 5.2);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.set(1024, 1024);
+  dirLight.shadow.camera.near = 1;
+  dirLight.shadow.camera.far = 22;
+  const d = 5.5;
+  dirLight.shadow.camera.left = -d;
+  dirLight.shadow.camera.right = d;
+  dirLight.shadow.camera.top = d;
+  dirLight.shadow.camera.bottom = -d;
+  dirLight.shadow.bias = -0.0005;
+  scene.add(dirLight);
+
+  moodPointLight = new THREE.PointLight(0x2fd98a, 2.0, 9);
+  moodPointLight.position.set(0, 2.75, 0.7);
+  scene.add(moodPointLight);
+
+  const bumpTex = createBrushedBumpTexture();
+  const shadowTex = createContactShadowTexture();
+
+  // Courtyard floor + subtle glowing halo ring
+  courtyardMesh = new THREE.Mesh(
+    new THREE.CircleGeometry(18, 64),
+    new THREE.MeshStandardMaterial({
+      map: createStoneFloorTexture(currentThemeDark),
+      roughness: 0.78,
+      metalness: 0.08
+    })
+  );
+  courtyardMesh.rotation.x = -Math.PI / 2;
+  courtyardMesh.receiveShadow = true;
+  scene.add(courtyardMesh);
+
+  gridRingMesh = new THREE.Mesh(
+    new THREE.RingGeometry(2.6, 2.66, 64),
+    new THREE.MeshBasicMaterial({
+      color: 0xf0a93a,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.35
+    })
+  );
+  gridRingMesh.rotation.x = -Math.PI / 2;
+  gridRingMesh.position.y = 0.008;
+  scene.add(gridRingMesh);
+
+  vaultGroup = buildVaultSubject(bumpTex, shadowTex);
+  scene.add(vaultGroup);
+
+  // Instanced Gold Coins (>20 repeated items)
+  const MAX_COINS = 64;
+  const coinGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.045, 20);
+  const coinMat = new THREE.MeshStandardMaterial({
+    color: 0xf5b94b,
+    roughness: 0.18,
+    metalness: 0.92,
+    bumpMap: bumpTex,
+    bumpScale: 0.006
+  });
+  coinInstanced = new THREE.InstancedMesh(coinGeo, coinMat, MAX_COINS);
+  coinInstanced.castShadow = true;
+  coinInstanced.receiveShadow = true;
+  coinInstanced.count = 0;
+  scene.add(coinInstanced);
+
+  // Instanced Ambient Gold Motes
+  const moteGeo = new THREE.SphereGeometry(0.032, 8, 8);
+  const moteMat = new THREE.MeshBasicMaterial({
+    color: 0xf5c96b,
+    transparent: true,
+    opacity: 0.65
+  });
+  moteInstanced = new THREE.InstancedMesh(moteGeo, moteMat, MOTE_COUNT);
+  scene.add(moteInstanced);
+
+  memberGroupContainer = new THREE.Group();
+  scene.add(memberGroupContainer);
+
+  applyTheme(currentThemeDark);
+
+  window.addEventListener('resize', onResize, { passive: true });
+  renderer.domElement.addEventListener('pointerdown', onCanvasTap, { passive: true });
+
+  if (window.AndroidBridge && window.AndroidBridge.onSceneReady) {
+    window.AndroidBridge.onSceneReady();
+  }
+
+  lastFrameTime = performance.now();
+  animate();
+}
+
+function onResize() {
+  if (!renderer || !camera) return;
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+function onCanvasTap(ev) {
+  if (!camera || memberPillars.length === 0) return;
+  pointerNDC.x = (ev.clientX / window.innerWidth) * 2 - 1;
+  pointerNDC.y = -(ev.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointerNDC, camera);
+  const hits = raycaster.intersectObjects(memberPillars, true);
+  if (hits.length > 0) {
+    let obj = hits[0].object;
+    while (obj && !obj.userData.memberName) obj = obj.parent;
+    if (obj && obj.userData.memberName && window.AndroidBridge && window.AndroidBridge.onMemberSelected) {
+      window.AndroidBridge.onMemberSelected(obj.userData.memberName);
+      dialSpinVelocity = 2.4;
+    }
+  }
+}
+
+function applyTheme(dark) {
+  currentThemeDark = !!dark;
+  const skyHex = dark ? 0x081410 : 0xe9f6ee;
+  scene.background = new THREE.Color(skyHex);
+  scene.fog = new THREE.FogExp2(skyHex, dark ? 0.048 : 0.036);
+  if (courtyardMesh) {
+    const oldMap = courtyardMesh.material.map;
+    courtyardMesh.material.map = createStoneFloorTexture(dark);
+    courtyardMesh.material.needsUpdate = true;
+    if (oldMap) oldMap.dispose();
+  }
+}
+
+function rebuildCoins(balance, income) {
+  if (!coinInstanced) return;
+  const ratio = income > 0 ? Math.max(0, Math.min(1, balance / Math.max(income, 1000))) : 0.25;
+  const targetCount = Math.max(10, Math.min(64, Math.round(12 + ratio * 52)));
+  coinCountActive = targetCount;
+  coinInstanced.count = targetCount;
+
+  const stackSpots = [
+    [1.75, 0.85], [2.05, 0.55], [1.92, 1.18],
+    [-1.78, 0.92], [-2.08, 0.58], [-1.85, 1.25],
+    [1.45, -1.35], [-1.52, -1.28]
+  ];
+  for (let i = 0; i < targetCount; i++) {
+    const spot = stackSpots[i % stackSpots.length];
+    const layer = Math.floor(i / stackSpots.length);
+    const jitterX = ((i * 37) % 9 - 4) * 0.008;
+    const jitterZ = ((i * 53) % 9 - 4) * 0.008;
+    _vec3.set(spot[0] + jitterX, 0.025 + layer * 0.048, spot[1] + jitterZ);
+    _euler.set(0, i * 0.45, 0);
+    _quat.setFromEuler(_euler);
+    _mat4.compose(_vec3, _quat, _scaleVec);
+    coinInstanced.setMatrixAt(i, _mat4);
+  }
+  coinInstanced.instanceMatrix.needsUpdate = true;
+}
+
+function rebuildMemberPillars(members) {
+  if (!memberGroupContainer) return;
+  while (memberGroupContainer.children.length > 0) {
+    const child = memberGroupContainer.children.pop();
+    child.traverse(n => {
+      if (n.geometry) n.geometry.dispose();
+      if (n.material) {
+        if (n.material.map) n.material.map.dispose();
+        n.material.dispose();
+      }
+    });
+  }
+  memberPillars.length = 0;
+
+  if (!Array.isArray(members) || members.length === 0) return;
+
+  const maxFlow = Math.max(1, ...members.map(m => Math.abs(m.income || 0) + Math.abs(m.expense || 0)));
+  const count = members.length;
+  const startAng = -Math.PI * 0.78;
+  const endAng = Math.PI * 0.78;
+
+  members.forEach((m, idx) => {
+    const frac = count === 1 ? 0 : idx / (count - 1);
+    const angle = count === 1 ? Math.PI : startAng + frac * (endAng - startAng);
+    const radius = 3.15;
+    const x = Math.sin(angle) * radius;
+    const z = Math.cos(angle) * radius - 0.35;
+
+    const pGroup = new THREE.Group();
+    pGroup.position.set(x, 0, z);
+    pGroup.userData.memberName = m.name;
+
+    const netPositive = (m.net || 0) >= 0;
+    const colHex = netPositive ? 0x0fa157 : 0xf2593b;
+    const hexCss = netPositive ? '#0FA157' : '#F2593B';
+
+    // 1. Slate base ring
+    const base = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.36, 0.42, 0.14, 24),
+      new THREE.MeshStandardMaterial({ color: 0x1e3529, roughness: 0.6, metalness: 0.2 })
+    );
+    base.position.y = 0.07;
+    base.castShadow = true;
+    base.receiveShadow = true;
+    pGroup.add(base);
+
+    // 2. Scaled savings column
+    const flow = Math.abs(m.income || 0) + Math.abs(m.expense || 0);
+    const h = 0.45 + (flow / maxFlow) * 1.45;
+    const colMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.24, 0.26, h, 24),
+      new THREE.MeshStandardMaterial({
+        color: colHex,
+        roughness: 0.25,
+        metalness: 0.35,
+        emissive: colHex,
+        emissiveIntensity: 0.18
+      })
+    );
+    colMesh.position.y = 0.14 + h / 2;
+    colMesh.castShadow = true;
+    pGroup.add(colMesh);
+
+    // 3. Gold cap rim
+    const cap = new THREE.Mesh(
+      new THREE.TorusGeometry(0.24, 0.032, 10, 28),
+      new THREE.MeshStandardMaterial({ color: 0xf0a93a, roughness: 0.2, metalness: 0.88 })
+    );
+    cap.rotation.x = Math.PI / 2;
+    cap.position.y = 0.14 + h;
+    pGroup.add(cap);
+
+    // 4. Procedural CanvasTexture nameplate sprite
+    const initials = (m.name || '?').trim().slice(0, 2).toUpperCase();
+    const sprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: createBadgeTexture(initials, m.name || 'Member', hexCss),
+        transparent: true,
+        depthWrite: false
+      })
+    );
+    sprite.scale.set(1.22, 0.61, 1);
+    sprite.position.y = 0.56 + h;
+    pGroup.add(sprite);
+
+    memberGroupContainer.add(pGroup);
+    memberPillars.push(pGroup);
+  });
+}
+
+function animate() {
+  animFrameId = requestAnimationFrame(animate);
+  if (isPaused || !renderer || !scene || !camera) return;
+
+  const now = performance.now();
+  const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+  lastFrameTime = now;
+  elapsed += dt;
+
+  // Exponential damped camera preset transition: 1 - Math.exp(-k * dt)
+  if (isCameraTransitioning) {
+    const alpha = 1 - Math.exp(-5.5 * dt);
+    camera.position.lerp(_camTargetPos, alpha);
+    controls.target.lerp(_controlsTargetPos, alpha);
+    if (camera.position.distanceTo(_camTargetPos) < 0.04) {
+      isCameraTransitioning = false;
+    }
+  }
+
+  // Vault dial gentle rotation + impulse settle
+  if (dialGroup) {
+    dialSpinVelocity += (0.22 - dialSpinVelocity) * (1 - Math.exp(-3.0 * dt));
+    dialGroup.rotation.z += dialSpinVelocity * dt;
+  }
+
+  // Ambient floating motes
+  if (moteInstanced) {
+    for (let i = 0; i < MOTE_COUNT; i++) {
+      const s = moteSeeds[i];
+      const a = s.angle + elapsed * 0.12;
+      const y = s.baseY + Math.sin(elapsed * s.speed + s.phase) * 0.35;
+      _vec3.set(Math.cos(a) * s.radius, y, Math.sin(a) * s.radius);
+      const pulse = 0.75 + 0.35 * Math.sin(elapsed * 2.0 + s.phase);
+      _scaleVec.set(pulse, pulse, pulse);
+      _quat.identity();
+      _mat4.compose(_vec3, _quat, _scaleVec);
+      moteInstanced.setMatrixAt(i, _mat4);
+    }
+    moteInstanced.instanceMatrix.needsUpdate = true;
+    _scaleVec.set(1, 1, 1);
+  }
+
+  controls.autoRotate = autoRotateEnabled && !isCameraTransitioning;
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+// Public bridge API called from Jetpack Compose
+window.updateVaultData = function(payload) {
+  if (!payload || !scene) return;
+  if (typeof payload.darkMode === 'boolean' && payload.darkMode !== currentThemeDark) {
+    applyTheme(payload.darkMode);
+  }
+  currentMood = payload.mood || 'SAVING_WELL';
+  const moodHex = getMoodHex(currentMood);
+  if (slotEmissiveMat) {
+    slotEmissiveMat.color.setHex(moodHex);
+    slotEmissiveMat.emissive.setHex(moodHex);
+  }
+  if (moodPointLight) {
+    moodPointLight.color.setHex(moodHex);
+  }
+  rebuildCoins(payload.balance || 0, payload.income || 0);
+  rebuildMemberPillars(payload.members || []);
+};
+
+window.setCameraPreset = function(preset) {
+  isCameraTransitioning = true;
+  if (preset === 'VAULT') {
+    _camTargetPos.set(1.6, 2.05, 3.85);
+    _controlsTargetPos.set(0, 1.32, 0.25);
+    dialSpinVelocity = 2.2;
+  } else if (preset === 'MEMBERS') {
+    _camTargetPos.set(0, 4.9, 6.2);
+    _controlsTargetPos.set(0, 0.9, 0.4);
+  } else {
+    _camTargetPos.set(0, 3.6, 7.6);
+    _controlsTargetPos.set(0, 1.15, 0);
+  }
+};
+
+window.setAutoOrbit = function(enabled) {
+  autoRotateEnabled = !!enabled;
+};
+
+window.setScenePaused = function(paused) {
+  isPaused = !!paused;
+  lastFrameTime = performance.now();
+};
+
+initScene();
+</script>
+</body>
+</html>

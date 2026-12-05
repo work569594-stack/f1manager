@@ -1,0 +1,92 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Per-user app preferences and optional active Family Sync code.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated user UID." },
+        "currency": { "type": "string", "enum": ["₹", "$", "€", "£"], "description": "Display currency symbol." },
+        "darkMode": { "type": "boolean", "description": "Whether dark mode is enabled." },
+        "familyCode": { "type": "string", "description": "Optional 6-character uppercase alphanumeric Family Sync code." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "currency", "darkMode", "createdAt", "updatedAt"]
+    },
+    "LedgerMember": {
+      "title": "LedgerMember",
+      "description": "A family member profile in a personal or shared household ledger.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "UID of the user who created this member entry." },
+        "name": { "type": "string", "description": "Display name of the family member (1..60 chars)." },
+        "active": { "type": "boolean", "description": "Whether the member is active in selection lists." },
+        "avatarData": { "type": "string", "description": "Optional base64 JPEG data URI for the member avatar." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["ownerId", "name", "active", "createdAt", "updatedAt"]
+    },
+    "LedgerTransaction": {
+      "title": "LedgerTransaction",
+      "description": "An income, expense, or internal transfer entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "UID of the user who recorded this transaction." },
+        "date": { "type": "string", "description": "ISO date YYYY-MM-DD." },
+        "time": { "type": "string", "description": "24-hour time HH:mm." },
+        "member": { "type": "string", "description": "Family member name." },
+        "type": { "type": "string", "enum": ["Income", "Expense"], "description": "Transaction direction." },
+        "category": { "type": "string", "description": "Category label." },
+        "mode": { "type": "string", "enum": ["Cash", "UPI", "Transfer"], "description": "Payment mode." },
+        "amount": { "type": "number", "description": "Positive monetary amount." },
+        "notes": { "type": "string", "description": "Optional notes (up to 500 chars)." },
+        "transferId": { "type": "string", "description": "Optional linked transfer identifier." },
+        "transferPeer": { "type": "string", "description": "Optional peer member name for transfers." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["ownerId", "date", "time", "member", "type", "category", "mode", "amount", "notes", "createdAt", "updatedAt"]
+    },
+    "FamilyGroup": {
+      "title": "FamilyGroup",
+      "description": "Shared family workspace identified by a 6-character Family Code.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "UID of the user who created the family group." },
+        "memberUids": { "type": "array", "description": "List of Google Auth UIDs participating in this family sync (1..20)." },
+        "currency": { "type": "string", "enum": ["₹", "$", "€", "£"], "description": "Shared currency symbol." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["ownerId", "memberUids", "currency", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "User preferences document (prefs)."
+    },
+    "/users/{userId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/LedgerMember" },
+      "description": "Personal household family members."
+    },
+    "/users/{userId}/transactions/{txnId}": {
+      "schema": { "$ref": "#/entities/LedgerTransaction" },
+      "description": "Personal household transactions."
+    },
+    "/families/{familyCode}": {
+      "schema": { "$ref": "#/entities/FamilyGroup" },
+      "description": "Shared family sync metadata and participant UID list."
+    },
+    "/families/{familyCode}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/LedgerMember" },
+      "description": "Shared family members."
+    },
+    "/families/{familyCode}/transactions/{txnId}": {
+      "schema": { "$ref": "#/entities/LedgerTransaction" },
+      "description": "Shared family transactions."
+    }
+  }
+}
