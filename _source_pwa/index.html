@@ -1,0 +1,2167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover">
+<title>Ghar Khata</title>
+<meta name="description" content="Track family income and expenses in seconds, with dashboards everyone can understand.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0B6B3A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Ghar Khata">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js" defer></script>
+<style>
+  :root{
+    --bg:#F1F7F2;
+    --bg-grad: radial-gradient(1100px 500px at 50% -10%, #E4F6EA 0%, #F1F7F2 55%, #F1F7F2 100%);
+    --surface:#FFFFFF;
+    --surface-alt:#EEF6F0;
+    --primary:#0FA157;
+    --primary-2:#0B6B3A;
+    --primary-dark:#0A4E2B;
+    --primary-light:#E0F6E7;
+    --gold:#F0A93A;
+    --gold-dark:#C9821C;
+    --violet:#7C5CE0;
+    --violet-light:#EFE9FD;
+    --blue:#2E7FD6;
+    --blue-light:#E4EFFC;
+    --income:#0FA157;
+    --expense:#F2593B;
+    --expense-light:#FDE7E1;
+    --text:#152118;
+    --text-soft:#66766C;
+    --border:#E4EDE6;
+    --danger:#E23F3F;
+    --radius-lg:24px;
+    --radius-md:18px;
+    --radius-sm:14px;
+    --shadow-card: 0 3px 14px rgba(15,50,30,0.07), 0 1px 3px rgba(15,50,30,0.05);
+    --shadow-pop: 0 18px 40px rgba(9,60,33,0.22);
+    --shadow-glow: 0 10px 26px rgba(15,161,87,0.28);
+  }
+  [data-theme="dark"]{
+    --bg:#081410;
+    --bg-grad: radial-gradient(1100px 500px at 50% -10%, #10281a 0%, #081410 55%, #081410 100%);
+    --surface:#0F241A;
+    --surface-alt:#153224;
+    --primary:#28C67E;
+    --primary-2:#1F9E63;
+    --primary-dark:#175E3D;
+    --primary-light:#12331F;
+    --gold:#F5B94B;
+    --gold-dark:#C9821C;
+    --violet:#9C82F2;
+    --violet-light:#221C3A;
+    --blue:#5B9EED;
+    --blue-light:#152840;
+    --income:#38D68C;
+    --expense:#FF8563;
+    --expense-light:#3A2015;
+    --text:#EAF6EF;
+    --text-soft:#8FA69A;
+    --border:#1D3B2A;
+    --danger:#FF6B6B;
+    --shadow-card: 0 4px 16px rgba(0,0,0,0.35);
+    --shadow-pop: 0 18px 42px rgba(0,0,0,0.55);
+    --shadow-glow: 0 10px 26px rgba(40,198,126,0.3);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg-grad);
+    font-family:'Inter',system-ui,sans-serif;
+    color:var(--text);
+    -webkit-font-smoothing:antialiased;
+    display:flex;
+    justify-content:center;
+    min-height:100vh;
+  }
+  h1,h2,h3,.brand,.nav-label,.section-title{font-family:'Quicksand',system-ui,sans-serif;}
+
+  #app{
+    width:100%;
+    max-width:430px;
+    min-height:100vh;
+    background:transparent;
+    position:relative;
+    display:flex;
+    flex-direction:column;
+    box-shadow: 0 0 70px rgba(10,78,43,0.10);
+  }
+
+  /* ---------- top bar ---------- */
+  .topbar{
+    position:sticky; top:0; z-index:20;
+    background:
+      radial-gradient(160px 160px at 92% -20%, rgba(240,169,58,0.35), transparent 60%),
+      linear-gradient(135deg, var(--primary) 0%, var(--primary-2) 55%, var(--primary-dark) 100%);
+    color:#fff;
+    padding:20px 20px 42px;
+    border-radius:0 0 32px 32px;
+    display:flex; align-items:center; justify-content:space-between;
+    overflow:hidden; position:sticky;
+    box-shadow:0 10px 30px rgba(8,60,33,0.28);
+  }
+  .topbar::before{content:'';position:absolute;width:210px;height:210px;background:rgba(255,255,255,0.09);border-radius:50%;top:-120px;right:-50px;pointer-events:none;}
+  .topbar::after{content:'';position:absolute;width:130px;height:130px;background:rgba(255,255,255,0.07);border-radius:50%;bottom:-90px;left:20%;pointer-events:none;}
+  .topbar .brand{display:flex; align-items:center; gap:11px;}
+  .leaf-mark{
+    width:40px;height:40px;border-radius:13px;
+    background:linear-gradient(145deg, var(--gold) 0%, var(--gold-dark) 100%);
+    box-shadow:0 4px 10px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.35);
+    display:flex;align-items:center;justify-content:center;font-size:19px;flex:none;
+    color:#3B2607; font-weight:800; font-family:'Quicksand';
+  }
+  .topbar h1{font-size:20px;font-weight:700;margin:0;letter-spacing:0.2px;}
+  .topbar .sub{font-size:12px;opacity:0.88;margin:2px 0 0;font-family:'Inter';}
+  .topbar-icon-btn{
+    width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,0.16);
+    border:1px solid rgba(255,255,255,0.25);
+    color:#fff;font-size:16px;display:flex;align-items:center;justify-content:center;cursor:pointer;
+    position:relative;overflow:hidden;transition:transform .15s ease;
+    backdrop-filter:blur(4px);
+  }
+  .topbar-icon-btn:active{transform:scale(0.88);}
+  .topbar .brand, .topbar-icon-btn{position:relative;z-index:1;}
+
+  /* ---------- screens ---------- */
+  .screen{display:none; padding:18px 16px 106px; margin-top:-20px;}
+  .screen.active{display:block; animation:screenIn .35s cubic-bezier(.22,1,.36,1);}
+  @keyframes screenIn{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}
+
+  .section-title{font-size:13px;font-weight:700;color:var(--text-soft);text-transform:uppercase;letter-spacing:0.8px;margin:24px 4px 12px;display:flex;align-items:center;gap:6px;}
+  .section-title:first-child{margin-top:4px;}
+  .section-title::before{content:'';width:4px;height:13px;border-radius:3px;background:linear-gradient(180deg,var(--primary),var(--gold));display:inline-block;}
+
+  /* hero wallet card */
+  .wallet-hero{
+    position:relative;overflow:hidden;
+    background:
+      radial-gradient(220px 140px at 100% 0%, rgba(240,169,58,0.4), transparent 65%),
+      linear-gradient(135deg, var(--primary) 0%, var(--primary-2) 60%, var(--primary-dark) 100%);
+    border-radius:var(--radius-lg);
+    padding:22px 20px 26px;
+    color:#fff;
+    box-shadow:0 16px 34px rgba(9,60,33,0.32);
+    margin-top:2px;
+  }
+  .wallet-hero::before{content:'';position:absolute;width:170px;height:170px;border-radius:50%;background:rgba(255,255,255,0.07);top:-70px;left:-40px;}
+  .wallet-hero::after{
+    content:'';position:absolute;inset:0;opacity:0.5;pointer-events:none;
+    background-image:radial-gradient(rgba(255,255,255,0.14) 1.4px, transparent 1.4px);
+    background-size:16px 16px; mask-image:linear-gradient(120deg, rgba(0,0,0,0.5), transparent 55%);
+  }
+  .wallet-hero .lbl{position:relative;z-index:1;font-size:12.5px;font-weight:700;opacity:0.88;letter-spacing:0.3px;display:flex;align-items:center;gap:6px;}
+  .wallet-hero .val{position:relative;z-index:1;font-size:32px;font-weight:700;margin-top:8px;font-variant-numeric:tabular-nums;font-family:'Quicksand';}
+  .wallet-hero .coin{position:relative;z-index:1;position:absolute;right:18px;top:20px;width:46px;height:46px;border-radius:50%;
+    background:linear-gradient(145deg, var(--gold), var(--gold-dark));display:flex;align-items:center;justify-content:center;
+    font-weight:800;color:#3B2607;font-size:20px;box-shadow:0 6px 14px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.4);
+    font-family:'Quicksand';}
+  .wallet-chip-row{display:flex;gap:10px;margin-top:-20px;position:relative;z-index:2;padding:0 2px;}
+  .wallet-chip{
+    flex:1;background:var(--surface);border-radius:var(--radius-md);padding:12px 13px;
+    box-shadow:0 10px 22px rgba(9,60,33,0.14);border:1px solid var(--border);
+    display:flex;align-items:center;gap:10px;
+  }
+  .wallet-chip .ic{width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:15px;flex:none;}
+  .wallet-chip.inc .ic{background:var(--primary-light);color:var(--primary);}
+  .wallet-chip.exp .ic{background:var(--expense-light);color:var(--expense);}
+  .wallet-chip .lbl{font-size:10.5px;color:var(--text-soft);font-weight:700;text-transform:uppercase;letter-spacing:0.3px;}
+  .wallet-chip .val{font-size:14.5px;font-weight:700;margin-top:1px;font-variant-numeric:tabular-nums;}
+
+  /* quick actions */
+  .quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .quick-card{
+    background:var(--surface);border-radius:var(--radius-md);padding:18px 14px;
+    box-shadow:var(--shadow-card);border:1px solid var(--border);
+    display:flex;flex-direction:column;align-items:flex-start;gap:12px;
+    cursor:pointer; transition:transform .18s cubic-bezier(.34,1.56,.64,1), box-shadow .18s ease;
+    position:relative; overflow:hidden;
+  }
+  .quick-card:active{transform:scale(0.95) translateY(1px);box-shadow:0 2px 8px rgba(27,42,32,0.1);}
+  .quick-card .icon-tile{
+    width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:21px;
+    transition:transform .25s cubic-bezier(.34,1.56,.64,1);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.4), 0 4px 10px rgba(0,0,0,0.06);
+  }
+  .quick-card:active .icon-tile{transform:scale(0.88) rotate(-4deg);}
+  .quick-card.income .icon-tile{background:linear-gradient(145deg, #16C56B, #0B6B3A);color:#fff;}
+  .quick-card.expense .icon-tile{background:linear-gradient(145deg, #FF7A55, #E23F1E);color:#fff;}
+  .quick-card.history .icon-tile{background:linear-gradient(145deg, #8E6FF0, #6446C4);color:#fff;}
+  .quick-card.dash .icon-tile{background:linear-gradient(145deg, #3D9BF0, #2461B8);color:#fff;}
+  .quick-card.transfer .icon-tile{background:linear-gradient(145deg, #F5C05C, #D68B1B);color:#3B2607;}
+  .quick-card.full{grid-column:1 / -1;flex-direction:row;align-items:center;background:linear-gradient(120deg, var(--violet-light), var(--surface) 70%);}
+  .quick-card span.label{font-weight:700;font-size:15px;}
+  .quick-card::after{content:'';position:absolute;top:10px;right:12px;width:7px;height:7px;border-radius:50%;background:var(--gold);opacity:0;transition:opacity .2s;}
+  .quick-card:active::after{opacity:1;}
+
+  /* summary cards */
+  .summary-row{display:flex;gap:10px;}
+  .summary-card{
+    flex:1;background:var(--surface);border-radius:var(--radius-md);padding:14px 12px;
+    box-shadow:var(--shadow-card);border:1px solid var(--border);
+    transition:transform .15s ease;
+  }
+  .summary-card .lbl{font-size:12px;color:var(--text-soft);font-weight:600;}
+  .summary-card .val{font-size:18px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums;transition:opacity .15s ease;}
+  .summary-card.balance .val{color:var(--primary);}
+  .summary-card.inc .val{color:var(--income);}
+  .summary-card.exp .val{color:var(--expense);}
+  .summary-card.balance{
+    background:linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+    border:none; color:#fff; position:relative; overflow:hidden; padding:20px 18px;
+    box-shadow:var(--shadow-glow);
+  }
+  .summary-card.balance::before{content:'';position:absolute;width:130px;height:130px;background:rgba(255,255,255,0.08);border-radius:50%;top:-56px;right:-24px;}
+  .summary-card.balance::after{content:'💳';position:absolute;right:18px;top:18px;font-size:22px;opacity:0.4;}
+  .summary-card.balance .lbl{color:rgba(255,255,255,0.85);}
+  .summary-card.balance .val{color:#fff !important;font-size:28px !important;margin-top:8px;}
+
+  /* generic card / list */
+  .card{background:var(--surface);border-radius:var(--radius-md);border:1px solid var(--border);box-shadow:var(--shadow-card);}
+  .txn-item{
+    display:flex;align-items:center;gap:12px;padding:14px;border-bottom:1px solid var(--border);cursor:pointer;
+    position:relative;overflow:hidden;transition:background .15s ease;
+  }
+  .txn-item:active{background:var(--surface-alt);}
+  .txn-item:last-child{border-bottom:none;}
+  .txn-item .cat-icon{
+    width:44px;height:44px;border-radius:14px;background:linear-gradient(145deg, var(--surface-alt), var(--border));display:flex;align-items:center;justify-content:center;font-size:20px;flex:none;
+    transition:transform .2s cubic-bezier(.34,1.56,.64,1);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.3);
+  }
+  .txn-item:active .cat-icon{transform:scale(0.9);}
+  .txn-item .mid{flex:1;min-width:0;}
+  .txn-item .mid .cat{font-weight:700;font-size:14.5px;}
+  .txn-item .mid .meta{font-size:12px;color:var(--text-soft);margin-top:2px;}
+  .txn-item .amt{font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .txn-item .amt.income{color:var(--income);}
+  .txn-item .amt.expense{color:var(--expense);}
+  .empty-state{padding:44px 20px;text-align:center;color:var(--text-soft);}
+  .empty-state .big{font-size:38px;margin-bottom:10px;filter:drop-shadow(0 4px 8px rgba(0,0,0,0.08));}
+
+  /* filters */
+  .filter-row{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px;-ms-overflow-style:none;scrollbar-width:none;}
+  .filter-row::-webkit-scrollbar{display:none;}
+  select.chip, .search-box{
+    flex:none;border:1px solid var(--border);background:var(--surface);color:var(--text);
+    border-radius:999px;padding:9px 14px;font-size:13px;font-family:'Inter';font-weight:600;
+  }
+  .search-box{width:100%;flex:none;border-radius:999px;display:flex;align-items:center;gap:8px;padding:12px 16px;margin-bottom:12px;box-shadow:var(--shadow-card);}
+  .search-box input{border:none;outline:none;background:transparent;font-size:14px;width:100%;color:var(--text);font-family:'Inter';}
+
+  /* buttons */
+  .btn{
+    display:block;width:100%;text-align:center;padding:16px;border-radius:var(--radius-sm);
+    font-weight:700;font-size:16px;border:none;cursor:pointer;font-family:'Inter';
+    transition:transform .12s ease, background .15s ease, box-shadow .15s ease;
+    position:relative;overflow:hidden;
+  }
+  .btn:active{transform:scale(0.97);}
+  .btn-primary{background:linear-gradient(135deg, var(--primary), var(--primary-2));color:#fff;box-shadow:0 10px 22px rgba(15,161,87,0.35);}
+  .btn-primary:active{filter:brightness(0.94);}
+  .btn-outline{background:transparent;color:var(--primary);border:2px solid var(--primary);}
+  .btn-danger{background:linear-gradient(135deg, #FF6B6B, var(--danger));color:#fff;}
+  .btn-ghost{background:var(--surface-alt);color:var(--text);}
+  .btn-row{display:flex;gap:10px;}
+  .btn-row .btn{flex:1;}
+
+  /* forms */
+  .field{margin-bottom:16px;}
+  .field label{display:block;font-size:13px;font-weight:700;color:var(--text-soft);margin-bottom:6px;}
+  .field input[type=text], .field input[type=number], .field input[type=date], .field input[type=time], .field select, .field textarea{
+    width:100%;padding:13px 14px;border-radius:var(--radius-sm);border:1.5px solid var(--border);
+    background:var(--surface);color:var(--text);font-size:16px;font-family:'Inter';outline:none;
+    transition:border-color .15s ease, box-shadow .15s ease;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(15,161,87,0.14);}
+  .field textarea{resize:vertical;min-height:64px;}
+  .field.readonly input{background:var(--surface-alt);color:var(--text-soft);}
+  .radio-group{display:flex;gap:10px;}
+  .radio-pill{
+    flex:1;padding:13px;border-radius:var(--radius-sm);border:2px solid var(--border);text-align:center;
+    font-weight:700;cursor:pointer;color:var(--text-soft);transition:all .18s ease;
+  }
+  .radio-pill.active.income{border-color:var(--primary);background:linear-gradient(135deg, var(--primary-light), var(--surface));color:var(--primary);box-shadow:0 4px 10px rgba(15,161,87,0.16);}
+  .radio-pill.active.expense{border-color:var(--expense);background:linear-gradient(135deg, var(--expense-light), var(--surface));color:var(--expense);box-shadow:0 4px 10px rgba(242,89,59,0.16);}
+  .amount-input-wrap{position:relative;}
+  .amount-input-wrap .cur-sym{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-weight:700;color:var(--text-soft);}
+  .amount-input-wrap input{padding-left:32px !important;font-weight:700;font-size:19px !important;}
+  .field-inline-add{display:flex;gap:8px;margin-top:8px;}
+  .field-inline-add input{flex:1;}
+  .field-inline-add button{flex:none;background:linear-gradient(135deg, var(--primary), var(--primary-2));color:#fff;border:none;border-radius:var(--radius-sm);padding:0 14px;font-weight:700;}
+
+  /* bottom nav */
+  .bottomnav{
+    position:fixed; bottom:12px; left:50%; transform:translateX(-50%);
+    width:calc(100% - 24px); max-width:406px; background:var(--surface);
+    border:1px solid var(--border); display:flex; z-index:30;
+    padding:8px 6px calc(8px + env(safe-area-inset-bottom));
+    box-shadow:0 14px 34px rgba(9,60,33,0.20);
+    border-radius:24px;
+  }
+  .nav-btn{
+    flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:none;
+    color:var(--text-soft);padding:8px 0;cursor:pointer;position:relative;overflow:hidden;border-radius:16px;
+    transition:color .2s ease;
+  }
+  .nav-btn .ic{font-size:19px;display:inline-block;transition:transform .3s cubic-bezier(.34,1.56,.64,1);}
+  .nav-btn .nav-label{font-size:10px;font-weight:700;transition:color .2s ease;}
+  .nav-btn.active{color:var(--primary-dark);}
+  .nav-btn.active::before{
+    content:'';position:absolute;inset:0;background:linear-gradient(135deg, var(--primary-light), var(--surface-alt));
+    border-radius:16px;z-index:-1;
+  }
+  .nav-btn.active .ic{transform:translateY(-2px) scale(1.15);}
+  [data-theme="dark"] .nav-btn.active{color:var(--primary);}
+
+  /* modal */
+  .modal-overlay{
+    position:fixed;inset:0;background:rgba(6,20,12,0.55);z-index:100;display:none;
+    align-items:flex-end;justify-content:center;backdrop-filter:blur(2px);
+  }
+  .modal-overlay.active{display:flex;}
+  .modal-sheet{
+    width:100%;max-width:430px;background:var(--bg);border-radius:26px 26px 0 0;
+    max-height:92vh;overflow-y:auto;box-shadow:var(--shadow-pop);
+    animation:slideUp .25s cubic-bezier(.22,1,.36,1);
+    position:relative;
+  }
+  .modal-sheet::before{
+    content:'';position:sticky;top:10px;display:block;width:40px;height:5px;border-radius:99px;
+    background:var(--border);margin:0 auto 0;z-index:3;
+  }
+  @keyframes slideUp{from{transform:translateY(30px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+  .modal-header{
+    display:flex;align-items:center;justify-content:space-between;padding:12px 18px 10px;
+    position:sticky;top:0;background:var(--bg);z-index:2;
+  }
+  .modal-header h2{margin:0;font-size:18px;}
+  .modal-close{width:34px;height:34px;border-radius:50%;border:none;background:var(--surface-alt);font-size:16px;cursor:pointer;color:var(--text);position:relative;overflow:hidden;}
+  .modal-body{padding:6px 18px 24px;}
+
+  /* dashboard */
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .stat-card{background:var(--surface);border-radius:var(--radius-md);padding:14px;border:1px solid var(--border);border-left:3px solid var(--primary);box-shadow:var(--shadow-card);transition:transform .15s ease;}
+  .stat-card .lbl{font-size:12px;color:var(--text-soft);font-weight:600;}
+  .stat-card .val{font-size:17px;font-weight:700;margin-top:5px;font-variant-numeric:tabular-nums;}
+  .chart-card{background:var(--surface);border-radius:var(--radius-md);padding:16px;border:1px solid var(--border);box-shadow:var(--shadow-card);margin-bottom:14px;}
+  .chart-card h3{margin:0 0 12px;font-size:14.5px;}
+  .bar-compare{display:flex;align-items:flex-end;gap:20px;height:130px;padding:0 10px;}
+  .bar-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;}
+  .bar-col .bar{width:44px;border-radius:10px 10px 0 0;transition:height .4s cubic-bezier(.22,1,.36,1);}
+  .bar-col .bar.inc{background:linear-gradient(180deg, #2FD98A, var(--primary));}
+  .bar-col .bar.exp{background:linear-gradient(180deg, #FF9270, var(--expense));}
+  .bar-col .bar-val{font-size:12px;font-weight:700;margin-bottom:6px;}
+  .bar-col .bar-lbl{font-size:12px;color:var(--text-soft);margin-top:8px;font-weight:600;}
+  .cat-bar-row{margin-bottom:12px;}
+  .cat-bar-row .top{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;}
+  .cat-bar-row .top .name{font-weight:600;}
+  .cat-bar-row .top .amt{font-weight:700;font-variant-numeric:tabular-nums;}
+  .cat-bar-track{height:9px;border-radius:6px;background:var(--surface-alt);overflow:hidden;}
+  .cat-bar-fill{height:100%;border-radius:6px;transition:width .4s cubic-bezier(.22,1,.36,1);}
+  .cat-bar-fill.expense{background:linear-gradient(90deg, var(--expense), #FF9270);}
+  .cat-bar-fill.income{background:linear-gradient(90deg, var(--primary), #2FD98A);}
+
+  /* family */
+  .member-card{display:flex;align-items:center;gap:14px;padding:16px;border-bottom:1px solid var(--border);cursor:pointer;position:relative;overflow:hidden;transition:background .15s ease;}
+  .member-card:active{background:var(--surface-alt);}
+  .member-card:last-child{border-bottom:none;}
+  .member-avatar{width:48px;height:48px;border-radius:50%;background:var(--primary-light);color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;flex:none;overflow:hidden;transition:transform .2s cubic-bezier(.34,1.56,.64,1);box-shadow:0 3px 8px rgba(0,0,0,0.10), 0 0 0 3px var(--surface);}
+  .member-card:active .member-avatar{transform:scale(0.92);}
+  .member-avatar img{width:100%;height:100%;object-fit:cover;}
+  .member-card .m-name{font-weight:700;font-size:15px;}
+  .member-card .m-stats{font-size:12px;color:var(--text-soft);margin-top:3px;}
+  .member-card .m-bal{font-weight:700;font-size:14px;color:var(--primary);margin-left:auto;text-align:right;}
+  .member-edit-btn{width:34px;height:34px;border-radius:50%;border:none;background:var(--surface-alt);color:var(--text-soft);font-size:14px;flex:none;cursor:pointer;margin-left:6px;}
+  .add-member-fab{display:flex;align-items:center;justify-content:center;gap:8px;padding:16px;margin-bottom:14px;border-radius:var(--radius-md);border:2px dashed var(--primary);color:var(--primary);font-weight:700;cursor:pointer;background:linear-gradient(135deg, var(--primary-light), var(--surface));}
+
+  /* avatar picker (member edit modal) */
+  .avatar-picker{display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:18px;}
+  .avatar-picker .big-avatar{width:88px;height:88px;border-radius:50%;background:var(--primary-light);color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:700;overflow:hidden;border:3px solid var(--surface);box-shadow:var(--shadow-card);}
+  .avatar-picker .big-avatar img{width:100%;height:100%;object-fit:cover;}
+  .avatar-picker .avatar-actions{display:flex;gap:8px;}
+  .avatar-picker .avatar-actions button{font-size:12.5px;font-weight:700;color:var(--primary);background:var(--primary-light);border:none;border-radius:999px;padding:7px 14px;cursor:pointer;}
+  .avatar-picker .avatar-actions button.remove{color:var(--expense);background:var(--expense-light);}
+
+  /* pie chart */
+  .pie-wrap{display:flex;align-items:center;gap:18px;margin-bottom:14px;}
+  .pie-svg{flex:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.08));}
+  .pie-legend{flex:1;display:flex;flex-direction:column;gap:7px;min-width:0;}
+  .pie-legend .leg-row{display:flex;align-items:center;gap:8px;font-size:12.5px;}
+  .pie-legend .leg-dot{width:10px;height:10px;border-radius:3px;flex:none;}
+  .pie-legend .leg-name{flex:1;color:var(--text);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .pie-legend .leg-pct{color:var(--text-soft);font-weight:700;flex:none;}
+
+  /* payment mode pills (reuse radio-pill sizing but smaller) */
+  .mode-pill{flex:1;padding:11px;border-radius:var(--radius-sm);border:2px solid var(--border);text-align:center;font-weight:700;cursor:pointer;color:var(--text-soft);font-size:14px;transition:all .18s ease;}
+  .mode-pill.active{border-color:var(--primary);background:linear-gradient(135deg, var(--primary-light), var(--surface));color:var(--primary);box-shadow:0 4px 10px rgba(15,161,87,0.16);}
+
+  /* settings */
+  .settings-row{display:flex;align-items:center;justify-content:space-between;padding:16px;border-bottom:1px solid var(--border);}
+  .settings-row:last-child{border-bottom:none;}
+  .settings-row .s-label{font-weight:600;font-size:14.5px;}
+  .settings-row .s-sub{font-size:12px;color:var(--text-soft);margin-top:2px;}
+  select.settings-select{border:1.5px solid var(--border);background:var(--surface);color:var(--text);border-radius:var(--radius-sm);padding:9px 12px;font-weight:600;font-family:'Inter';}
+
+  .fade-note{font-size:12.5px;color:var(--text-soft);line-height:1.5;padding:0 2px;}
+  a.link-btn{color:var(--primary);font-weight:700;text-decoration:none;}
+
+  /* ripple (material-style tap feedback) */
+  .ripple-effect{
+    position:absolute;border-radius:50%;background:rgba(255,255,255,0.5);
+    transform:scale(0);animation:rippleAnim .55s ease-out;pointer-events:none;
+  }
+  .quick-card .ripple-effect, .txn-item .ripple-effect, .member-card .ripple-effect,
+  .btn-outline .ripple-effect, .btn-ghost .ripple-effect, .nav-btn .ripple-effect,
+  .modal-close .ripple-effect, .topbar-icon-btn .ripple-effect{background:rgba(15,161,87,0.16);}
+  [data-theme="dark"] .quick-card .ripple-effect, [data-theme="dark"] .txn-item .ripple-effect,
+  [data-theme="dark"] .member-card .ripple-effect, [data-theme="dark"] .btn-outline .ripple-effect,
+  [data-theme="dark"] .btn-ghost .ripple-effect, [data-theme="dark"] .nav-btn .ripple-effect{background:rgba(40,198,126,0.22);}
+  @keyframes rippleAnim{to{transform:scale(2.6);opacity:0;}}
+
+  .switch{width:46px;height:26px;background:var(--border);border-radius:999px;position:relative;cursor:pointer;flex:none;transition:background .2s ease;}
+  .switch.on{background:linear-gradient(135deg, var(--primary), var(--primary-2));}
+  .switch .knob{position:absolute;top:3px;left:3px;width:20px;height:20px;background:#fff;border-radius:50%;transition:left .25s cubic-bezier(.34,1.56,.64,1);box-shadow:0 1px 3px rgba(0,0,0,0.3);}
+  .switch.on .knob{left:23px;}
+
+  #toast{
+    position:fixed;bottom:104px;left:50%;transform:translateX(-50%) translateY(20px) scale(0.9);
+    background:linear-gradient(135deg, var(--primary-dark), var(--primary-2));color:#fff;padding:13px 22px;border-radius:999px;font-weight:700;font-size:14px;
+    box-shadow:var(--shadow-pop);z-index:200;opacity:0;transition:all .3s cubic-bezier(.34,1.56,.64,1);pointer-events:none;
+    max-width:88%;text-align:center;
+  }
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0) scale(1);}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ TOP BAR ============ -->
+  <div class="topbar" id="topbar">
+    <div class="brand">
+      <div class="leaf-mark">₹</div>
+      <div>
+        <h1 id="screen-title">Ghar Khata</h1>
+        <p class="sub" id="screen-sub">Every rupee, tracked together</p>
+      </div>
+    </div>
+    <button class="topbar-icon-btn" id="darkToggleBtn" title="Toggle dark mode">🌙</button>
+  </div>
+
+  <!-- ============ HOME ============ -->
+  <div class="screen active" id="screen-home">
+    <div class="wallet-hero">
+      <div class="lbl">💼 Current Balance</div>
+      <div class="val" id="home-balance">—</div>
+      <div class="coin">₹</div>
+    </div>
+    <div class="wallet-chip-row">
+      <div class="wallet-chip inc"><div class="ic">⬆️</div><div><div class="lbl">Today In</div><div class="val" id="home-today-income">—</div></div></div>
+      <div class="wallet-chip exp"><div class="ic">⬇️</div><div><div class="lbl">Today Out</div><div class="val" id="home-today-expense">—</div></div></div>
+    </div>
+
+    <div class="section-title">Quick actions</div>
+    <div class="quick-grid">
+      <div class="quick-card income" onclick="openTxnForm('Income')">
+        <div class="icon-tile">➕</div>
+        <span class="label">Add Income</span>
+      </div>
+      <div class="quick-card expense" onclick="openTxnForm('Expense')">
+        <div class="icon-tile">➖</div>
+        <span class="label">Add Expense</span>
+      </div>
+      <div class="quick-card history" onclick="switchScreen('transactions')">
+        <div class="icon-tile">📜</div>
+        <span class="label">Transaction History</span>
+      </div>
+      <div class="quick-card dash" onclick="switchScreen('dashboard')">
+        <div class="icon-tile">📊</div>
+        <span class="label">Dashboard</span>
+      </div>
+      <div class="quick-card transfer full" onclick="openTransferForm()">
+        <div class="icon-tile">🔄</div>
+        <span class="label">Transfer</span>
+      </div>
+    </div>
+
+    <div class="section-title">Recent activity</div>
+    <div class="card" id="home-recent-list"></div>
+  </div>
+
+  <!-- ============ TRANSACTIONS ============ -->
+  <div class="screen" id="screen-transactions">
+    <div class="search-box">🔎<input type="text" id="txn-search" placeholder="Search by Transaction ID or notes" oninput="renderTransactions()"></div>
+    <div class="filter-row">
+      <select class="chip" id="filter-member" onchange="renderTransactions()"><option value="">All Members</option></select>
+      <select class="chip" id="filter-type" onchange="renderTransactions()">
+        <option value="">All Types</option><option value="Income">Income</option><option value="Expense">Expense</option>
+      </select>
+      <select class="chip" id="filter-category" onchange="renderTransactions()"><option value="">All Categories</option></select>
+      <select class="chip" id="filter-mode" onchange="renderTransactions()">
+        <option value="">All Modes</option><option value="Cash">Cash</option><option value="UPI">UPI</option><option value="Transfer">Transfer</option>
+      </select>
+      <select class="chip" id="filter-month" onchange="renderTransactions()"><option value="">All Months</option></select>
+      <select class="chip" id="filter-year" onchange="renderTransactions()"><option value="">All Years</option></select>
+    </div>
+    <div class="card" id="txn-list"></div>
+  </div>
+
+  <!-- ============ DASHBOARD ============ -->
+  <div class="screen" id="screen-dashboard">
+    <div class="filter-row">
+      <select class="chip" id="dash-member" onchange="renderDashboard()"><option value="">All Members</option></select>
+      <select class="chip" id="dash-period" onchange="renderDashboard()">
+        <option value="daily">Daily</option>
+        <option value="weekly">Weekly</option>
+        <option value="monthly" selected>Monthly</option>
+        <option value="yearly">Yearly</option>
+        <option value="custom">Custom Range</option>
+      </select>
+      <input class="chip" type="date" id="dash-from" style="display:none;" onchange="renderDashboard()">
+      <input class="chip" type="date" id="dash-to" style="display:none;" onchange="renderDashboard()">
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card"><div class="lbl">Total Income</div><div class="val" id="d-total-income" style="color:var(--income);">—</div></div>
+      <div class="stat-card"><div class="lbl">Total Expense</div><div class="val" id="d-total-expense" style="color:var(--expense);">—</div></div>
+      <div class="stat-card"><div class="lbl">Current Balance</div><div class="val" id="d-balance" style="color:var(--primary);">—</div></div>
+      <div class="stat-card"><div class="lbl">Period Savings</div><div class="val" id="d-savings">—</div></div>
+      <div class="stat-card"><div class="lbl">Today's Income</div><div class="val" id="d-today-income" style="color:var(--income);">—</div></div>
+      <div class="stat-card"><div class="lbl">Today's Expense</div><div class="val" id="d-today-expense" style="color:var(--expense);">—</div></div>
+    </div>
+
+    <div class="chart-card" style="margin-top:16px;">
+      <h3>Income vs Expense</h3>
+      <div class="bar-compare" id="chart-inc-exp"></div>
+    </div>
+
+    <div class="chart-card">
+      <h3>Monthly Spending Trend (expenses, last 6 months)</h3>
+      <svg id="chart-trend" viewBox="0 0 300 110" width="100%" height="110"></svg>
+    </div>
+
+    <div class="chart-card">
+      <h3>Category-wise Expense</h3>
+      <div id="pie-cat-expense"></div>
+      <div id="chart-cat-expense"></div>
+    </div>
+
+    <div class="chart-card">
+      <h3>Category-wise Income</h3>
+      <div id="pie-cat-income"></div>
+      <div id="chart-cat-income"></div>
+    </div>
+  </div>
+
+  <!-- ============ FAMILY ============ -->
+  <div class="screen" id="screen-family">
+    <div class="section-title">Family members</div>
+    <div class="add-member-fab" onclick="openMemberEdit(null)"><span>➕</span><span>Add family member</span></div>
+    <div class="card" id="family-list"></div>
+  </div>
+
+  <!-- ============ SETTINGS ============ -->
+  <div class="screen" id="screen-settings">
+    <div class="card" id="install-card" style="display:none;margin-bottom:22px;padding:16px;align-items:center;gap:12px;">
+      <div style="font-size:26px;">📲</div>
+      <div style="flex:1;">
+        <div class="s-label">Install this app</div>
+        <div class="s-sub">Add it to your home screen for one-tap access</div>
+      </div>
+      <button class="btn btn-primary" style="width:auto;padding:10px 16px;font-size:13px;" onclick="installApp()">Install</button>
+    </div>
+    <div class="section-title">Family Sync</div>
+    <div class="card" style="padding:16px;">
+      <div id="family-sync-status">
+        <div class="s-label">Checking sync status…</div>
+      </div>
+    </div>
+
+    <div class="section-title">Preferences</div>
+    <div class="card">
+      <div class="settings-row">
+        <div><div class="s-label">Dark Mode</div><div class="s-sub">Easier on the eyes at night</div></div>
+        <div class="switch" id="dark-switch" onclick="toggleDarkMode()"><div class="knob"></div></div>
+      </div>
+      <div class="settings-row">
+        <div><div class="s-label">Currency</div><div class="s-sub">Used across the whole app</div></div>
+        <select class="settings-select" id="currency-select" onchange="setCurrency(this.value)">
+          <option value="₹">₹ INR</option>
+          <option value="$">$ USD</option>
+          <option value="€">€ EUR</option>
+          <option value="£">£ GBP</option>
+        </select>
+      </div>
+      <div class="settings-row">
+        <div><div class="s-label">Language</div><div class="s-sub">App display language</div></div>
+        <select class="settings-select" id="language-select">
+          <option value="en">English</option>
+          <option value="hi">हिन्दी (coming soon)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section-title">Data</div>
+    <div class="card">
+      <div class="settings-row" onclick="backupData()" style="cursor:pointer;">
+        <div><div class="s-label">Backup</div><div class="s-sub">Save a copy of all your data</div></div><div>⬇️</div>
+      </div>
+      <div class="settings-row" onclick="document.getElementById('restore-file-input').click()" style="cursor:pointer;">
+        <div><div class="s-label">Restore</div><div class="s-sub">Load data from a backup file</div></div><div>⬆️</div>
+      </div>
+      <input type="file" id="restore-file-input" accept="application/json" style="display:none;" onchange="restoreData(this.files[0])">
+      <div class="settings-row" onclick="openExportPicker()" style="cursor:pointer;">
+        <div><div class="s-label">Export to Excel</div><div class="s-sub">Choose a member or export everyone</div></div><div>📊</div>
+      </div>
+      <div class="settings-row" onclick="exportPdf()" style="cursor:pointer;">
+        <div><div class="s-label">Export to PDF</div><div class="s-sub">Print or save a summary report</div></div><div>📄</div>
+      </div>
+    </div>
+
+    <div class="section-title">About</div>
+    <div class="card">
+      <div class="settings-row" onclick="openModal('modal-about')" style="cursor:pointer;">
+        <div><div class="s-label">About Ghar Khata</div><div class="s-sub">Version 1.0</div></div><div>ℹ️</div>
+      </div>
+      <div class="settings-row" onclick="openModal('modal-help')" style="cursor:pointer;">
+        <div><div class="s-label">Help</div><div class="s-sub">How to use the app</div></div><div>❓</div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /screens area still inside #app for nav -->
+
+  <!-- ============ BOTTOM NAV ============ -->
+  <div class="bottomnav" id="bottomnav">
+    <button class="nav-btn active" data-screen="home" onclick="switchScreen('home')"><span class="ic">🏠</span><span class="nav-label">Home</span></button>
+    <button class="nav-btn" data-screen="transactions" onclick="switchScreen('transactions')"><span class="ic">📜</span><span class="nav-label">Transactions</span></button>
+    <button class="nav-btn" data-screen="dashboard" onclick="switchScreen('dashboard')"><span class="ic">📊</span><span class="nav-label">Dashboard</span></button>
+    <button class="nav-btn" data-screen="family" onclick="switchScreen('family')"><span class="ic">👪</span><span class="nav-label">Family</span></button>
+    <button class="nav-btn" data-screen="settings" onclick="switchScreen('settings')"><span class="ic">⚙️</span><span class="nav-label">Settings</span></button>
+  </div>
+
+  <!-- ============ MODAL: Add / Edit Transaction ============ -->
+  <div class="modal-overlay" id="modal-txn-form">
+    <div class="modal-sheet">
+      <div class="modal-header"><h2 id="txn-form-title">Add Transaction</h2><button class="modal-close" onclick="closeModal('modal-txn-form')">✕</button></div>
+      <div class="modal-body">
+        <div class="field readonly">
+          <label>Transaction ID</label>
+          <input type="text" id="f-txn-id" readonly placeholder="Generated after saving">
+        </div>
+        <div class="field">
+          <label>Date</label>
+          <input type="date" id="f-date">
+        </div>
+        <div class="field">
+          <label>Time</label>
+          <input type="time" id="f-time">
+        </div>
+        <div class="field">
+          <label>Family Member</label>
+          <select id="f-member" onchange="handleMemberSelect()"></select>
+          <div class="field-inline-add" id="add-member-row" style="display:none;">
+            <input type="text" id="new-member-name" placeholder="Enter member name">
+            <button type="button" onclick="addNewMember()">Add</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Transaction Type</label>
+          <div class="radio-group">
+            <div class="radio-pill income" id="pill-income" onclick="setTxnType('Income')">Income</div>
+            <div class="radio-pill expense" id="pill-expense" onclick="setTxnType('Expense')">Expense</div>
+          </div>
+        </div>
+        <div class="field">
+          <label>Category</label>
+          <select id="f-category" onchange="handleCategoryChange()"></select>
+        </div>
+        <div class="field" id="f-category-other-row" style="display:none;">
+          <label>Enter Category Name</label>
+          <input type="text" id="f-category-other" placeholder="e.g. Charity, Pocket Money">
+        </div>
+        <div class="field">
+          <label>Payment Mode</label>
+          <div class="radio-group">
+            <div class="mode-pill" id="pill-mode-cash" onclick="setTxnMode('Cash')">💵 Cash</div>
+            <div class="mode-pill" id="pill-mode-upi" onclick="setTxnMode('UPI')">📲 UPI</div>
+          </div>
+        </div>
+        <div class="field">
+          <label>Amount</label>
+          <div class="amount-input-wrap">
+            <span class="cur-sym" id="amt-cur-sym">₹</span>
+            <input type="number" id="f-amount" placeholder="0.00" min="0" step="0.01" inputmode="decimal">
+          </div>
+        </div>
+        <div class="field">
+          <label>Notes (optional)</label>
+          <textarea id="f-notes" placeholder="e.g. Bought groceries"></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="saveTransaction()">Save Transaction</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: Transfer ============ -->
+  <div class="modal-overlay" id="modal-transfer-form">
+    <div class="modal-sheet">
+      <div class="modal-header"><h2>Transfer Money</h2><button class="modal-close" onclick="closeModal('modal-transfer-form')">✕</button></div>
+      <div class="modal-body">
+        <div class="field">
+          <label>Date</label>
+          <input type="date" id="t-date">
+        </div>
+        <div class="field">
+          <label>Time</label>
+          <input type="time" id="t-time">
+        </div>
+        <div class="field">
+          <label>From</label>
+          <select id="t-from" onchange="handleTransferFromChange()"></select>
+        </div>
+        <div class="field">
+          <label>To</label>
+          <select id="t-to"></select>
+        </div>
+        <div class="field">
+          <label>Category</label>
+          <select id="t-category"></select>
+        </div>
+        <div class="field">
+          <label>Amount</label>
+          <div class="amount-input-wrap">
+            <span class="cur-sym" id="t-cur-sym">₹</span>
+            <input type="number" id="t-amount" placeholder="0.00" min="0" step="0.01" inputmode="decimal">
+          </div>
+        </div>
+        <div class="field">
+          <label>Reason (optional)</label>
+          <input type="text" id="t-reason" placeholder="e.g. Pocket money">
+        </div>
+        <p class="fade-note" style="margin:0 0 14px;">This records an expense for the sender and an income for the receiver, linked by the same Transfer ID. It won't change the family's total balance.</p>
+        <button class="btn btn-primary" onclick="saveTransfer()">Save Transfer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: Transaction Detail ============ -->
+  <div class="modal-overlay" id="modal-txn-detail">
+    <div class="modal-sheet">
+      <div class="modal-header"><h2>Transaction Detail</h2><button class="modal-close" onclick="closeModal('modal-txn-detail')">✕</button></div>
+      <div class="modal-body" id="txn-detail-body"></div>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: Member Detail ============ -->
+  <div class="modal-overlay" id="modal-member-detail">
+    <div class="modal-sheet">
+      <div class="modal-header"><h2 id="member-detail-title">Member</h2><button class="modal-close" onclick="closeModal('modal-member-detail')">✕</button></div>
+      <div class="modal-body" id="member-detail-body"></div>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: Add / Edit Member ============ -->
+  <div class="modal-overlay" id="modal-member-edit">
+    <div class="modal-sheet">
+      <div class="modal-header"><h2 id="member-edit-title">Add Member</h2><button class="modal-close" onclick="closeModal('modal-member-edit')">✕</button></div>
+      <div class="modal-body">
+        <div class="avatar-picker">
+          <div class="big-avatar" id="member-edit-avatar-preview">👤</div>
+          <input type="file" id="member-edit-avatar-input" accept="image/*" style="display:none;" onchange="handleAvatarFile(this.files[0])">
+          <div class="avatar-actions">
+            <button type="button" onclick="document.getElementById('member-edit-avatar-input').click()">📷 Choose photo</button>
+            <button type="button" class="remove" id="member-edit-remove-photo" style="display:none;" onclick="removeAvatarPreview()">Remove</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Name</label>
+          <input type="text" id="member-edit-name" placeholder="e.g. Grandma">
+        </div>
+        <input type="hidden" id="member-edit-original-name">
+        <button class="btn btn-primary" onclick="saveMemberEdit()">Save</button>
+        <div style="height:10px;"></div>
+        <button class="btn btn-danger" id="member-edit-delete-btn" onclick="deleteMemberFromEdit()" style="display:none;">Delete Member</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: Export Picker ============ -->
+  <div class="modal-overlay" id="modal-export-picker">
+    <div class="modal-sheet">
+      <div class="modal-header"><h2>Export to Excel</h2><button class="modal-close" onclick="closeModal('modal-export-picker')">✕</button></div>
+      <div class="modal-body">
+        <p class="fade-note" style="margin:0 0 14px;">Choose whose transactions to include in the Excel file.</p>
+        <div class="field">
+          <label>Export for</label>
+          <select id="export-member-select"></select>
+        </div>
+        <button class="btn btn-primary" onclick="runExport()">Export</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: About ============ -->
+  <div class="modal-overlay" id="modal-about">
+    <div class="modal-sheet">
+      <div class="modal-header"><h2>About</h2><button class="modal-close" onclick="closeModal('modal-about')">✕</button></div>
+      <div class="modal-body">
+        <p class="fade-note" style="font-size:14px;color:var(--text);">Ghar Khata helps your whole household record income and expenses in seconds, and see exactly where the money goes — together.</p>
+        <p class="fade-note">Version 1.0 · Built for parents, kids, and grandparents alike. No spreadsheets, no jargon — just tap, pick, and save.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: Help ============ -->
+  <div class="modal-overlay" id="modal-help">
+    <div class="modal-sheet">
+      <div class="modal-header"><h2>Help</h2><button class="modal-close" onclick="closeModal('modal-help')">✕</button></div>
+      <div class="modal-body">
+        <p class="fade-note" style="font-size:14px;color:var(--text);"><strong>Add a transaction:</strong> Tap "Add Income" or "Add Expense" on Home, choose who it's for, pick a category, type the amount, and save.</p>
+        <p class="fade-note" style="font-size:14px;color:var(--text);"><strong>Find a transaction:</strong> Go to Transactions, then search by ID or notes, or use the filters above the list.</p>
+        <p class="fade-note" style="font-size:14px;color:var(--text);"><strong>See where money goes:</strong> Open Dashboard for totals and charts, or Family to see each person's balance.</p>
+        <p class="fade-note" style="font-size:14px;color:var(--text);"><strong>Keep a copy safe:</strong> In Settings, use Backup to save your data, and Restore to load it back.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: Family Sync Setup ============ -->
+  <div class="modal-overlay" id="modal-family-setup">
+    <div class="modal-sheet">
+      <div class="modal-header"><h2>Sync With Family</h2><button class="modal-close" onclick="closeModal('modal-family-setup')">✕</button></div>
+      <div class="modal-body">
+        <p class="fade-note" style="font-size:14px;color:var(--text);margin-bottom:16px;">Create a Family Code once, then everyone enters the same code on their phone. All entries will sync automatically for everyone.</p>
+        <button class="btn btn-primary" onclick="createFamilyCode()">Create a New Family Code</button>
+        <div style="height:14px;"></div>
+        <div class="field">
+          <label>Or Join With a Code Someone Shared</label>
+          <input type="text" id="join-family-code-input" placeholder="e.g. AB12CD" style="text-transform:uppercase;">
+        </div>
+        <button class="btn btn-outline" onclick="joinFamilyCode()">Join Family</button>
+        <div style="height:10px;"></div>
+        <button class="btn btn-ghost" onclick="skipFamilySetup()">Skip for now (use this device only)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+<!-- ============ CLOUD SYNC (Firebase) ============
+     Fill in the 6 values below from your Firebase project's web-app config
+     (Firebase Console → Project Settings → Your apps → SDK setup and config).
+     Until real values are pasted in, the app works exactly as before
+     (local-only, no sync) — nothing breaks either way. -->
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDscDhGsa4MGyRO9y8VWAGHS5AkJ11yv88",
+  authDomain: "ghar-khata-c476c.firebaseapp.com",
+  projectId: "ghar-khata-c476c",
+  storageBucket: "ghar-khata-c476c.firebasestorage.app",
+  messagingSenderId: "348481164159",
+  appId: "1:348481164159:web:11c174267b1a020716c04a"
+};
+window.__cloudDb = null;
+window.__cloudReady = false;
+try{
+  if(firebaseConfig.apiKey && firebaseConfig.apiKey.indexOf('PASTE_') !== 0 && typeof firebase !== 'undefined'){
+    firebase.initializeApp(firebaseConfig);
+    window.__cloudDb = firebase.firestore();
+    window.__cloudReady = true;
+  }
+}catch(e){ console.error('Cloud sync unavailable:', e); }
+</script>
+
+<script>
+/* ========================================================================
+   STORAGE SHIM
+   This app now runs standalone (installed PWA / plain browser tab), not
+   inside the Claude.ai artifact frame, so there is no injected
+   window.storage API. This shim gives the rest of the app the exact same
+   get/set/delete/list interface, backed by the browser's own localStorage,
+   so all the data-persistence code below works unchanged.
+   ======================================================================== */
+(function(){
+  const PREFIX = 'ffm:';
+  window.storage = {
+    async get(key){
+      const raw = localStorage.getItem(PREFIX + key);
+      return raw !== null ? { key, value: raw, shared: false } : null;
+    },
+    async set(key, value){
+      localStorage.setItem(PREFIX + key, value);
+      return { key, value, shared: false };
+    },
+    async delete(key){
+      const existed = localStorage.getItem(PREFIX + key) !== null;
+      localStorage.removeItem(PREFIX + key);
+      return { key, deleted: existed, shared: false };
+    },
+    async list(prefix){
+      const keys = [];
+      const scan = prefix ? (PREFIX + prefix) : PREFIX;
+      for(let i=0; i<localStorage.length; i++){
+        const k = localStorage.key(i);
+        if(k && k.indexOf(scan) === 0) keys.push(k.slice(PREFIX.length));
+      }
+      return { keys, prefix, shared: false };
+    }
+  };
+})();
+
+/* ========================================================================
+   CLOUD SYNC (family code based, backed by Firestore when configured)
+   Everything here is additive: if cloud isn't configured (no real Firebase
+   config pasted in above), every function below quietly no-ops and the app
+   behaves exactly as it did before — pure local storage, no sync.
+   ======================================================================== */
+const FAMILY_CODE_KEY = 'ghar_khata_family_code';
+const DEVICE_ID_KEY = 'ghar_khata_device_id';
+let FAMILY_CODE = localStorage.getItem(FAMILY_CODE_KEY) || null;
+let DEVICE_ID = localStorage.getItem(DEVICE_ID_KEY);
+if(!DEVICE_ID){ DEVICE_ID = 'dev_' + Math.random().toString(36).slice(2,10); localStorage.setItem(DEVICE_ID_KEY, DEVICE_ID); }
+let cloudUnsub = null;
+let cloudSuppressPush = false; // true while applying a remote snapshot, so we don't immediately re-push it
+
+function cloudAvailable(){ return !!window.__cloudReady && !!window.__cloudDb; }
+function familyDocRef(){ return window.__cloudDb.collection('families').doc(FAMILY_CODE); }
+
+function generateFamilyCode(){
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no ambiguous chars
+  let code = '';
+  for(let i=0;i<6;i++) code += chars[Math.floor(Math.random()*chars.length)];
+  return code;
+}
+
+async function createFamilyCode(){
+  const code = generateFamilyCode();
+  await setFamilyCode(code, /*pushCurrentData*/ true);
+  showToast('Family created! Code: ' + code);
+  closeModal('modal-family-setup');
+  renderFamilySyncStatus();
+}
+
+async function joinFamilyCode(){
+  const raw = (document.getElementById('join-family-code-input').value || '').trim().toUpperCase();
+  if(!raw){ showToast('Please enter a family code'); return; }
+  await setFamilyCode(raw, /*pushCurrentData*/ false);
+  showToast('Joined family: ' + raw);
+  closeModal('modal-family-setup');
+  renderFamilySyncStatus();
+}
+
+function skipFamilySetup(){
+  closeModal('modal-family-setup');
+}
+
+async function setFamilyCode(code, pushCurrentData){
+  FAMILY_CODE = code;
+  localStorage.setItem(FAMILY_CODE_KEY, code);
+  if(!cloudAvailable()) return;
+  startCloudListener();
+  if(pushCurrentData){
+    await pushToCloud();
+  }
+}
+
+async function leaveFamilySync(){
+  FAMILY_CODE = null;
+  localStorage.removeItem(FAMILY_CODE_KEY);
+  if(cloudUnsub){ cloudUnsub(); cloudUnsub = null; }
+  renderFamilySyncStatus();
+  showToast('Sync turned off for this device');
+}
+
+async function pushToCloud(){
+  if(!cloudAvailable() || !FAMILY_CODE || cloudSuppressPush) return;
+  try{
+    await familyDocRef().set({
+      transactions: JSON.stringify(TXNS),
+      members: JSON.stringify(MEMBERS),
+      settings: JSON.stringify(SETTINGS),
+      updatedBy: DEVICE_ID,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }, {merge:true});
+  }catch(e){ console.error('Cloud push failed', e); }
+}
+
+function startCloudListener(){
+  if(!cloudAvailable() || !FAMILY_CODE) return;
+  if(cloudUnsub){ cloudUnsub(); }
+  cloudUnsub = familyDocRef().onSnapshot(async (snap)=>{
+    if(!snap.exists) return;
+    const data = snap.data();
+    if(!data || data.updatedBy === DEVICE_ID) return; // ignore our own writes
+    try{
+      cloudSuppressPush = true;
+      if(data.transactions) TXNS = JSON.parse(data.transactions);
+      if(data.members) MEMBERS = JSON.parse(data.members);
+      if(data.settings) SETTINGS = JSON.parse(data.settings);
+      await window.storage.set('ffm_transactions', JSON.stringify(TXNS));
+      await window.storage.set('ffm_members', JSON.stringify(MEMBERS));
+      await window.storage.set('ffm_settings', JSON.stringify(SETTINGS));
+      applyTheme();
+      renderHome(); renderTransactions(); renderDashboard(); renderFamily();
+      showToast('Synced new activity from family');
+    }catch(e){ console.error('Applying cloud update failed', e); }
+    finally{ cloudSuppressPush = false; }
+  }, (err)=>{ console.error('Cloud listener error', err); });
+}
+
+function renderFamilySyncStatus(){
+  const el = document.getElementById('family-sync-status');
+  if(!el) return;
+  if(!cloudAvailable()){
+    el.innerHTML = `<div class="s-label">Sync not set up yet</div><div class="s-sub">Ask the app owner to finish cloud setup to enable family sync.</div>`;
+    return;
+  }
+  if(!FAMILY_CODE){
+    el.innerHTML = `
+      <div class="s-label">Not connected to a family</div>
+      <div class="s-sub" style="margin-bottom:12px;">Create or join a Family Code so everyone's entries sync.</div>
+      <button class="btn btn-primary" style="padding:11px;font-size:14px;" onclick="openModal('modal-family-setup')">Set Up Family Sync</button>
+    `;
+  }else{
+    el.innerHTML = `
+      <div class="s-label">Connected ✅</div>
+      <div class="s-sub" style="margin-bottom:10px;">Share this code with family members so their app syncs with yours.</div>
+      <div style="display:flex;align-items:center;gap:10px;background:var(--surface-alt);border-radius:var(--radius-sm);padding:12px 14px;">
+        <div style="font-size:20px;font-weight:800;letter-spacing:3px;font-family:'Quicksand';flex:1;">${FAMILY_CODE}</div>
+        <button class="btn btn-ghost" style="width:auto;padding:8px 14px;font-size:12.5px;" onclick="copyFamilyCode()">Copy</button>
+      </div>
+      <div style="height:10px;"></div>
+      <button class="btn btn-outline" style="padding:11px;font-size:13px;" onclick="leaveFamilySync()">Turn Off Sync On This Device</button>
+    `;
+  }
+}
+function copyFamilyCode(){
+  if(!FAMILY_CODE) return;
+  navigator.clipboard?.writeText(FAMILY_CODE).then(()=> showToast('Code copied — share it on WhatsApp!')).catch(()=> showToast('Code: ' + FAMILY_CODE));
+}
+
+/* ========================================================================
+   STATE & CONSTANTS
+   ======================================================================== */
+let TXNS = [];
+let MEMBERS = [];
+let SETTINGS = { currency: '₹', darkMode: false };
+let editingTxnId = null; // when set, form is in edit mode
+
+const INCOME_CATEGORIES = ['Salary','Business','Interest','Investment Return','Gift','Refund','Pocket Money','Transfer','Other'];
+const EXPENSE_CATEGORIES = ['Food','Grocery','Fuel','Transport','Electricity','Water Bill','Gas','Internet','Mobile Recharge','Rent','Medical','Shopping','Education','Entertainment','Investment','EMI','Loan Payment','Transfer','Other'];
+
+
+const CATEGORY_ICONS = {
+  'Salary':'💼','Business':'🏢','Interest':'🏦','Investment Return':'📈','Gift':'🎁','Refund':'🔁','Pocket Money':'💰',
+  'Food':'🍔','Grocery':'🛒','Fuel':'⛽','Transport':'🚌','Electricity':'💡','Water Bill':'🚰','Gas':'🔥',
+  'Internet':'🌐','Mobile Recharge':'📱','Rent':'🏠','Medical':'💊','Shopping':'🛍️','Education':'📚',
+  'Entertainment':'🎬','Investment':'📈','EMI':'🏦','Loan Payment':'💳','Transfer':'🔄','Other':'🔖'
+};
+const MEMBER_ICONS = {'Father':'👨','Mother':'👩','Son':'👦','Daughter':'👧','Other':'👤'};
+
+const DEFAULT_MEMBERS = [
+  {id:'m1', name:'Father', active:true, avatar:null},
+  {id:'m2', name:'Mother', active:true, avatar:null},
+  {id:'m3', name:'Son', active:true, avatar:null},
+  {id:'m4', name:'Daughter', active:true, avatar:null},
+  {id:'m5', name:'Other', active:true, avatar:null},
+];
+
+const AVATAR_PALETTE = ['#1B7A43','#D6552C','#2E6F9E','#8E5CBF','#C6871F','#3C9367','#B04A6B','#4C6EA8'];
+function colorForName(name){
+  let hash = 0;
+  for(let i=0;i<(name||'').length;i++){ hash = name.charCodeAt(i) + ((hash<<5)-hash); }
+  return AVATAR_PALETTE[Math.abs(hash) % AVATAR_PALETTE.length];
+}
+function initialsForName(name){
+  const parts = (name||'').trim().split(/\s+/).filter(Boolean);
+  if(parts.length===0) return '?';
+  if(parts.length===1) return parts[0].slice(0,2).toUpperCase();
+  return (parts[0][0]+parts[1][0]).toUpperCase();
+}
+function avatarHtml(member, size){
+  if(member && member.avatar){ return `<img src="${member.avatar}" alt="${member.name}">`; }
+  const bg = colorForName(member?member.name:'?');
+  return `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:${bg};color:#fff;">${initialsForName(member?member.name:'?')}</div>`;
+}
+const PIE_PALETTE = ['#1B7A43','#D6552C','#2E6F9E','#C6871F','#8E5CBF','#3C9367','#B04A6B','#4C6EA8','#7A8B3E','#A65A2E'];
+// Purely cosmetic: gives each category's icon tile a soft tinted gradient background instead of flat grey.
+const CATEGORY_TINTS = ['#0FA157','#F0A93A','#2E7FD6','#7C5CE0','#F2593B','#17A2A2','#C6871F','#8E5CBF','#3C9367','#D6552C'];
+function categoryTint(cat){
+  let hash = 0;
+  for(let i=0;i<(cat||'').length;i++){ hash = cat.charCodeAt(i) + ((hash<<5)-hash); }
+  return CATEGORY_TINTS[Math.abs(hash) % CATEGORY_TINTS.length];
+}
+function catIconStyle(cat){
+  const c = categoryTint(cat);
+  return `background:linear-gradient(145deg, ${c}26, ${c}40); color:${c};`;
+}
+
+/* ========================================================================
+   STORAGE HELPERS
+   ======================================================================== */
+async function loadAll(){
+  try{
+    const t = await window.storage.get('ffm_transactions');
+    TXNS = t ? JSON.parse(t.value) : [];
+  }catch(e){ TXNS = []; }
+  try{
+    const m = await window.storage.get('ffm_members');
+    MEMBERS = m ? JSON.parse(m.value) : JSON.parse(JSON.stringify(DEFAULT_MEMBERS));
+  }catch(e){ MEMBERS = JSON.parse(JSON.stringify(DEFAULT_MEMBERS)); }
+  try{
+    const s = await window.storage.get('ffm_settings');
+    SETTINGS = s ? JSON.parse(s.value) : { currency:'₹', darkMode:false };
+  }catch(e){ SETTINGS = { currency:'₹', darkMode:false }; }
+
+  if(!MEMBERS || MEMBERS.length===0){ MEMBERS = JSON.parse(JSON.stringify(DEFAULT_MEMBERS)); await saveMembers(); }
+}
+async function saveTxns(){
+  try{ await window.storage.set('ffm_transactions', JSON.stringify(TXNS)); }catch(e){ console.error('save txns failed', e); }
+  pushToCloud();
+}
+async function saveMembers(){
+  try{ await window.storage.set('ffm_members', JSON.stringify(MEMBERS)); }catch(e){ console.error('save members failed', e); }
+  pushToCloud();
+}
+async function saveSettings(){
+  try{ await window.storage.set('ffm_settings', JSON.stringify(SETTINGS)); }catch(e){ console.error('save settings failed', e); }
+  pushToCloud();
+}
+
+/* ========================================================================
+   UTILITIES
+   ======================================================================== */
+function fmt(amount){
+  const n = Number(amount)||0;
+  return SETTINGS.currency + n.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+// Animates a stat/balance figure counting up (or down) to its new value
+// instead of just snapping — used for the home/dashboard headline numbers.
+function animateNumber(el, endVal){
+  if(!el) return;
+  const startVal = parseFloat(el.dataset.raw || '0') || 0;
+  endVal = Number(endVal) || 0;
+  el.dataset.raw = endVal;
+  if(Math.abs(endVal - startVal) < 0.005){ el.textContent = fmt(endVal); return; }
+  const duration = 500;
+  const startTime = performance.now();
+  function tick(now){
+    const p = Math.min((now - startTime) / duration, 1);
+    const eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = fmt(startVal + (endVal - startVal) * eased);
+    if(p < 1) requestAnimationFrame(tick);
+    else el.textContent = fmt(endVal);
+  }
+  requestAnimationFrame(tick);
+}
+// Lightweight material-style ripple on tap for cards/buttons/list rows —
+// delegated so it also covers rows rendered dynamically (transactions, members).
+document.addEventListener('click', function(e){
+  const target = e.target.closest('.quick-card, .btn, .txn-item, .member-card, .nav-btn, .add-member-fab, .topbar-icon-btn, .modal-close');
+  if(!target) return;
+  const rect = target.getBoundingClientRect();
+  const size = Math.max(rect.width, rect.height);
+  const ripple = document.createElement('span');
+  ripple.className = 'ripple-effect';
+  ripple.style.width = ripple.style.height = size + 'px';
+  ripple.style.left = ((e.clientX || rect.left + rect.width/2) - rect.left - size/2) + 'px';
+  ripple.style.top = ((e.clientY || rect.top + rect.height/2) - rect.top - size/2) + 'px';
+  target.appendChild(ripple);
+  ripple.addEventListener('animationend', ()=> ripple.remove());
+});
+function todayISO(){
+  const d = new Date();
+  return d.toISOString().slice(0,10);
+}
+function nowTimeStr(){
+  const d = new Date();
+  return d.toTimeString().slice(0,5);
+}
+function pad4(n){ return String(n).padStart(4,'0'); }
+
+function generateTxnId(dateStr){
+  const compact = dateStr.replace(/-/g,'');
+  const sameDay = TXNS.filter(t => t.date === dateStr);
+  const seq = sameDay.length + 1;
+  return `TXN-${compact}-${pad4(seq)}`;
+}
+
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(()=> t.classList.remove('show'), 2400);
+}
+
+function openModal(id){ document.getElementById(id).classList.add('active'); }
+function closeModal(id){ document.getElementById(id).classList.remove('active'); }
+
+/* ========================================================================
+   NAVIGATION
+   ======================================================================== */
+const SCREEN_META = {
+  home: {title:'Ghar Khata', sub:"Every rupee, tracked together"},
+  transactions: {title:'Transactions', sub:'All your family activity'},
+  dashboard: {title:'Dashboard', sub:'See where the money goes'},
+  family: {title:'Family', sub:'Everyone, one view'},
+  settings: {title:'Settings', sub:'Make it yours'}
+};
+function switchScreen(name){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-'+name).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active', b.dataset.screen===name));
+  document.getElementById('screen-title').textContent = SCREEN_META[name].title;
+  document.getElementById('screen-sub').textContent = SCREEN_META[name].sub;
+  if(name==='home') renderHome();
+  if(name==='transactions') renderTransactions();
+  if(name==='dashboard') renderDashboard();
+  if(name==='family') renderFamily();
+  if(name==='settings') renderFamilySyncStatus();
+  window.scrollTo(0,0);
+}
+
+/* ========================================================================
+   TRANSACTION FORM
+   ======================================================================== */
+function populateMemberSelect(selectEl, includeAddNew){
+  selectEl.innerHTML = '';
+  MEMBERS.filter(m=>m.active).forEach(m=>{
+    const opt = document.createElement('option');
+    opt.value = m.name; opt.textContent = m.name;
+    selectEl.appendChild(opt);
+  });
+  if(includeAddNew){
+    const opt = document.createElement('option');
+    opt.value = '__add_new__'; opt.textContent = '+ Add new member';
+    selectEl.appendChild(opt);
+  }
+}
+function handleMemberSelect(){
+  const sel = document.getElementById('f-member');
+  document.getElementById('add-member-row').style.display = (sel.value === '__add_new__') ? 'flex' : 'none';
+}
+async function addNewMember(){
+  const nameInput = document.getElementById('new-member-name');
+  const name = nameInput.value.trim();
+  if(!name){ showToast('Please enter a name'); return; }
+  const id = 'm'+Date.now();
+  MEMBERS.push({id, name, active:true});
+  await saveMembers();
+  const sel = document.getElementById('f-member');
+  populateMemberSelect(sel, true);
+  sel.value = name;
+  document.getElementById('add-member-row').style.display = 'none';
+  nameInput.value='';
+  showToast('Member added: '+name);
+}
+
+function setTxnType(type){
+  document.getElementById('pill-income').classList.toggle('active', type==='Income');
+  document.getElementById('pill-expense').classList.toggle('active', type==='Expense');
+  document.getElementById('pill-income').dataset.active = (type==='Income');
+  document.getElementById('pill-expense').dataset.active = (type==='Expense');
+  window.__currentTxnType = type;
+  const catSel = document.getElementById('f-category');
+  catSel.innerHTML = '';
+  const list = type==='Income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  list.forEach(c=>{
+    const opt = document.createElement('option');
+    opt.value = c; opt.textContent = c;
+    catSel.appendChild(opt);
+  });
+  handleCategoryChange();
+}
+
+function handleCategoryChange(){
+  const val = document.getElementById('f-category').value;
+  document.getElementById('f-category-other-row').style.display = val === 'Other' ? 'block' : 'none';
+}
+
+function setTxnMode(mode){
+  document.getElementById('pill-mode-cash').classList.toggle('active', mode==='Cash');
+  document.getElementById('pill-mode-upi').classList.toggle('active', mode==='UPI');
+  window.__currentTxnMode = mode;
+}
+
+function openTxnForm(type, existingTxn){
+  editingTxnId = existingTxn ? existingTxn.id : null;
+  document.getElementById('txn-form-title').textContent = existingTxn ? 'Edit Transaction' : ('Add ' + type);
+  document.getElementById('f-txn-id').value = existingTxn ? existingTxn.id : '';
+  document.getElementById('f-txn-id').placeholder = existingTxn ? existingTxn.id : 'Generated after saving';
+  document.getElementById('f-date').value = existingTxn ? existingTxn.date : todayISO();
+  document.getElementById('f-time').value = existingTxn ? existingTxn.time : nowTimeStr();
+  const memberSel = document.getElementById('f-member');
+  populateMemberSelect(memberSel, true);
+  document.getElementById('add-member-row').style.display='none';
+  memberSel.value = existingTxn ? existingTxn.member : memberSel.options[0]?.value;
+
+  setTxnType(existingTxn ? existingTxn.type : type);
+  setTxnMode(existingTxn ? (existingTxn.mode || 'Cash') : 'Cash');
+  const catSel = document.getElementById('f-category');
+  const otherInput = document.getElementById('f-category-other');
+  if(existingTxn){
+    const optionExists = [...catSel.options].some(o=>o.value===existingTxn.category);
+    if(optionExists){
+      catSel.value = existingTxn.category;
+      otherInput.value = '';
+    }else{
+      catSel.value = 'Other';
+      otherInput.value = existingTxn.category;
+    }
+  }else{
+    otherInput.value = '';
+  }
+  handleCategoryChange();
+  document.getElementById('amt-cur-sym').textContent = SETTINGS.currency;
+  document.getElementById('f-amount').value = existingTxn ? existingTxn.amount : '';
+  document.getElementById('f-notes').value = existingTxn ? (existingTxn.notes||'') : '';
+  openModal('modal-txn-form');
+}
+
+async function saveTransaction(){
+  const date = document.getElementById('f-date').value;
+  const time = document.getElementById('f-time').value;
+  const memberSel = document.getElementById('f-member');
+  const member = memberSel.value;
+  const type = window.__currentTxnType;
+  let category = document.getElementById('f-category').value;
+  const amountRaw = document.getElementById('f-amount').value;
+  const notes = document.getElementById('f-notes').value.trim();
+  const mode = window.__currentTxnMode || 'Cash';
+
+  if(category === 'Other'){
+    const customCat = document.getElementById('f-category-other').value.trim();
+    if(!customCat){
+      showToast('Please enter a category name');
+      return;
+    }
+    category = customCat;
+  }
+
+  if(!date || !time || !member || member==='__add_new__' || !category || !amountRaw || Number(amountRaw) <= 0){
+    showToast('Please fill in date, member, category and a valid amount');
+    return;
+  }
+
+  if(editingTxnId){
+    const idx = TXNS.findIndex(t=>t.id===editingTxnId);
+    if(idx>-1){
+      TXNS[idx] = {...TXNS[idx], date, time, member, type, category, mode, amount:Number(amountRaw), notes, updatedAt:new Date().toISOString()};
+    }
+    await saveTxns();
+    closeModal('modal-txn-form');
+    showToast('Transaction Updated Successfully');
+    editingTxnId = null;
+  }else{
+    const id = generateTxnId(date);
+    const txn = {id, date, time, member, type, category, mode, amount:Number(amountRaw), notes, createdAt:new Date().toISOString(), updatedAt:new Date().toISOString()};
+    TXNS.push(txn);
+    await saveTxns();
+    closeModal('modal-txn-form');
+    showToast('Transaction Saved Successfully — ' + id);
+  }
+  renderHome(); renderTransactions(); renderDashboard(); renderFamily();
+}
+
+/* ========================================================================
+   TRANSFER FEATURE
+   Creates a linked Expense (sender) + Income (receiver) pair sharing the
+   same transferId and reason. Because both legs use the same amount, they
+   always cancel out in computeTotals() (income - expense), so the family's
+   total balance is unaffected — only the two members' individual balances
+   move.
+   ======================================================================== */
+function generateTransferId(dateStr){
+  const compact = dateStr.replace(/-/g,'');
+  const existingIds = new Set(TXNS.filter(t=>t.transferId).map(t=>t.transferId));
+  let seq = 1, id;
+  do{ id = `TRF-${compact}-${pad4(seq)}`; seq++; }while(existingIds.has(id));
+  return id;
+}
+
+function handleTransferFromChange(){
+  const fromVal = document.getElementById('t-from').value;
+  const toSel = document.getElementById('t-to');
+  const prevTo = toSel.value;
+  toSel.innerHTML = '';
+  MEMBERS.filter(m=>m.active && m.name!==fromVal).forEach(m=>{
+    const opt = document.createElement('option');
+    opt.value = m.name; opt.textContent = m.name;
+    toSel.appendChild(opt);
+  });
+  if([...toSel.options].some(o=>o.value===prevTo)) toSel.value = prevTo;
+}
+
+function populateTransferCategorySelect(){
+  const sel = document.getElementById('t-category');
+  sel.innerHTML = '';
+  const cats = [...new Set([...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES])];
+  cats.forEach(c=>{
+    const opt = document.createElement('option');
+    opt.value = c; opt.textContent = `${CATEGORY_ICONS[c]||'🔖'} ${c}`;
+    sel.appendChild(opt);
+  });
+  sel.value = 'Transfer';
+}
+
+function openTransferForm(){
+  const activeMembers = MEMBERS.filter(m=>m.active);
+  if(activeMembers.length < 2){
+    showToast('Add at least 2 family members to make a transfer');
+    return;
+  }
+  document.getElementById('t-date').value = todayISO();
+  document.getElementById('t-time').value = nowTimeStr();
+  populateMemberSelect(document.getElementById('t-from'), false);
+  handleTransferFromChange();
+  populateTransferCategorySelect();
+  document.getElementById('t-amount').value = '';
+  document.getElementById('t-reason').value = '';
+  document.getElementById('t-cur-sym').textContent = SETTINGS.currency;
+  openModal('modal-transfer-form');
+}
+
+async function saveTransfer(){
+  const date = document.getElementById('t-date').value;
+  const time = document.getElementById('t-time').value;
+  const from = document.getElementById('t-from').value;
+  const to = document.getElementById('t-to').value;
+  const category = document.getElementById('t-category').value || 'Transfer';
+  const amountRaw = document.getElementById('t-amount').value;
+  const reason = document.getElementById('t-reason').value.trim() || 'Transfer';
+
+  if(!date || !time || !from || !to || !amountRaw || Number(amountRaw) <= 0){
+    showToast('Please fill in date, from, to and a valid amount');
+    return;
+  }
+  if(from === to){
+    showToast('Sender and receiver must be different family members');
+    return;
+  }
+
+  const amount = Number(amountRaw);
+  const transferId = generateTransferId(date);
+  const nowIso = new Date().toISOString();
+
+  const expenseTxn = {
+    id: generateTxnId(date), date, time, member: from, type:'Expense', category, mode:'Transfer',
+    amount, notes: reason, transferId, transferPeer: to, createdAt: nowIso, updatedAt: nowIso
+  };
+  TXNS.push(expenseTxn);
+
+  const incomeTxn = {
+    id: generateTxnId(date), date, time, member: to, type:'Income', category, mode:'Transfer',
+    amount, notes: reason, transferId, transferPeer: from, createdAt: nowIso, updatedAt: nowIso
+  };
+  TXNS.push(incomeTxn);
+
+  await saveTxns();
+  closeModal('modal-transfer-form');
+  showToast('Transfer completed — ' + transferId);
+  renderHome(); renderTransactions(); renderDashboard(); renderFamily();
+}
+
+/* ========================================================================
+   HOME
+   ======================================================================== */
+function computeTotals(list){
+  let income=0, expense=0;
+  list.forEach(t=>{ if(t.type==='Income') income += t.amount; else expense += t.amount; });
+  return {income, expense, balance: income-expense};
+}
+// Family-wide (all-member) stats should not count internal transfers as real
+// income/expense — only the sending/receiving member's own totals should
+// reflect a transfer. Use this wherever a combined/whole-family figure is shown.
+function excludeTransfers(list){
+  return list.filter(t=>!t.transferId);
+}
+function renderHome(){
+  const today = todayISO();
+  const todays = excludeTransfers(TXNS.filter(t=>t.date===today));
+  const todayTotals = computeTotals(todays);
+  const allTotals = computeTotals(excludeTransfers(TXNS));
+  animateNumber(document.getElementById('home-today-income'), todayTotals.income);
+  animateNumber(document.getElementById('home-today-expense'), todayTotals.expense);
+  animateNumber(document.getElementById('home-balance'), allTotals.balance);
+
+  const recent = [...TXNS].sort((a,b)=> (b.date+b.time).localeCompare(a.date+a.time)).slice(0,5);
+  const container = document.getElementById('home-recent-list');
+  container.innerHTML = '';
+  if(recent.length===0){
+    container.innerHTML = '<div class="empty-state"><div class="big">🧾</div>No transactions yet.<br>Tap "Add Income" or "Add Expense" to get started.</div>';
+    return;
+  }
+  recent.forEach(t=> container.appendChild(txnItemEl(t)));
+}
+
+function txnItemEl(t){
+  const div = document.createElement('div');
+  div.className = 'txn-item';
+  div.onclick = ()=> openTxnDetail(t.id);
+  const meta = t.transferId
+    ? `${t.type==='Expense' ? 'To '+t.transferPeer : 'From '+t.transferPeer} · ${t.date}`
+    : `${t.member} · ${t.mode||'Cash'} · ${t.date}`;
+  div.innerHTML = `
+    <div class="cat-icon" style="${catIconStyle(t.category)}">${CATEGORY_ICONS[t.category]||'🔖'}</div>
+    <div class="mid">
+      <div class="cat">${t.category}</div>
+      <div class="meta">${meta}</div>
+    </div>
+    <div class="amt ${t.type==='Income'?'income':'expense'}">${t.type==='Income'?'+':'-'}${fmt(t.amount)}</div>
+  `;
+  return div;
+}
+
+/* ========================================================================
+   TRANSACTIONS SCREEN
+   ======================================================================== */
+function refreshFilterOptions(){
+  const memberSel = document.getElementById('filter-member');
+  const currentMember = memberSel.value;
+  memberSel.innerHTML = '<option value="">All Members</option>';
+  MEMBERS.filter(m=>m.active).forEach(m=>{
+    const o=document.createElement('option'); o.value=m.name; o.textContent=m.name; memberSel.appendChild(o);
+  });
+  memberSel.value = currentMember;
+
+  const catSel = document.getElementById('filter-category');
+  const currentCat = catSel.value;
+  catSel.innerHTML = '<option value="">All Categories</option>';
+  [...new Set([...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES])].forEach(c=>{
+    const o=document.createElement('option'); o.value=c; o.textContent=c; catSel.appendChild(o);
+  });
+  catSel.value = currentCat;
+
+  const yearSel = document.getElementById('filter-year');
+  const currentYear = yearSel.value;
+  const years = [...new Set(TXNS.map(t=>t.date.slice(0,4)))].sort().reverse();
+  yearSel.innerHTML = '<option value="">All Years</option>';
+  years.forEach(y=>{ const o=document.createElement('option'); o.value=y; o.textContent=y; yearSel.appendChild(o); });
+  yearSel.value = currentYear;
+
+  const monthSel = document.getElementById('filter-month');
+  const currentMonth = monthSel.value;
+  const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  monthSel.innerHTML = '<option value="">All Months</option>';
+  monthNames.forEach((mn,i)=>{ const o=document.createElement('option'); o.value=String(i+1).padStart(2,'0'); o.textContent=mn; monthSel.appendChild(o); });
+  monthSel.value = currentMonth;
+}
+
+function renderTransactions(){
+  refreshFilterOptions();
+  const search = document.getElementById('txn-search').value.trim().toLowerCase();
+  const member = document.getElementById('filter-member').value;
+  const type = document.getElementById('filter-type').value;
+  const category = document.getElementById('filter-category').value;
+  const mode = document.getElementById('filter-mode').value;
+  const month = document.getElementById('filter-month').value;
+  const year = document.getElementById('filter-year').value;
+
+  let list = [...TXNS];
+  if(member) list = list.filter(t=>t.member===member);
+  if(type) list = list.filter(t=>t.type===type);
+  if(category) list = list.filter(t=>t.category===category);
+  if(mode) list = list.filter(t=>(t.mode||'Cash')===mode);
+  if(month) list = list.filter(t=>t.date.slice(5,7)===month);
+  if(year) list = list.filter(t=>t.date.slice(0,4)===year);
+  if(search) list = list.filter(t=> t.id.toLowerCase().includes(search) || (t.notes||'').toLowerCase().includes(search));
+
+  list.sort((a,b)=> (b.date+b.time).localeCompare(a.date+a.time));
+
+  const container = document.getElementById('txn-list');
+  container.innerHTML = '';
+  if(list.length===0){
+    container.innerHTML = '<div class="empty-state"><div class="big">🔍</div>No transactions match your filters.</div>';
+    return;
+  }
+  list.forEach(t=> container.appendChild(txnItemEl(t)));
+}
+
+/* ========================================================================
+   TRANSACTION DETAIL / EDIT / DELETE
+   ======================================================================== */
+function openTxnDetail(id){
+  const t = TXNS.find(x=>x.id===id);
+  if(!t) return;
+  const body = document.getElementById('txn-detail-body');
+  body.innerHTML = `
+    <div style="text-align:center;margin-bottom:18px;">
+      <div style="width:64px;height:64px;border-radius:50%;margin:0 auto;display:flex;align-items:center;justify-content:center;font-size:30px;${catIconStyle(t.category)}">${CATEGORY_ICONS[t.category]||'🔖'}</div>
+      <div style="font-size:26px;font-weight:700;margin-top:6px;" class="${t.type==='Income'?'':''}" ${''}>
+        <span style="color:${t.type==='Income'?'var(--income)':'var(--expense)'}">${t.type==='Income'?'+':'-'}${fmt(t.amount)}</span>
+      </div>
+      <div style="color:var(--text-soft);font-size:13px;margin-top:2px;">${t.category} · ${t.type}</div>
+    </div>
+    <div class="card" style="padding:4px 0;margin-bottom:18px;">
+      ${detailRow('Transaction ID', t.id)}
+      ${t.transferId ? detailRow('Transfer ID', t.transferId) : ''}
+      ${t.transferId ? detailRow(t.type==='Expense' ? 'Transferred To' : 'Transferred From', t.transferPeer) : ''}
+      ${detailRow('Date', t.date)}
+      ${detailRow('Time', t.time)}
+      ${detailRow('Family Member', t.member)}
+      ${detailRow('Payment Mode', t.mode || 'Cash')}
+      ${detailRow('Notes', t.notes || '—')}
+      ${detailRow('Created', new Date(t.createdAt).toLocaleString())}
+      ${detailRow('Last Updated', new Date(t.updatedAt).toLocaleString())}
+    </div>
+    <div class="btn-row">
+      ${t.transferId ? '' : `<button class="btn btn-outline" onclick="closeModal('modal-txn-detail'); openTxnForm('${t.type}', ${JSON.stringify(t).replace(/"/g,'&quot;')})">Edit</button>`}
+      <button class="btn btn-danger" onclick="deleteTxn('${t.id}')">Delete${t.transferId ? ' Transfer' : ''}</button>
+    </div>
+  `;
+  openModal('modal-txn-detail');
+}
+function detailRow(label, value){
+  return `<div style="display:flex;justify-content:space-between;padding:11px 16px;border-bottom:1px solid var(--border);font-size:13.5px;">
+    <span style="color:var(--text-soft);font-weight:600;">${label}</span><span style="font-weight:600;text-align:right;max-width:60%;">${value}</span>
+  </div>`;
+}
+async function deleteTxn(id){
+  const t = TXNS.find(x=>x.id===id);
+  if(!t) return;
+  if(t.transferId){
+    if(!confirm('Delete this transfer? Both the linked expense and income entries will be removed. This cannot be undone.')) return;
+    TXNS = TXNS.filter(x=>x.transferId !== t.transferId);
+  }else{
+    if(!confirm('Delete this transaction? This cannot be undone.')) return;
+    TXNS = TXNS.filter(x=>x.id!==id);
+  }
+  await saveTxns();
+  closeModal('modal-txn-detail');
+  showToast('Transaction deleted');
+  renderHome(); renderTransactions(); renderDashboard(); renderFamily();
+}
+
+/* ========================================================================
+   DASHBOARD
+   ======================================================================== */
+document.getElementById('dash-period').addEventListener('change', function(){
+  const custom = this.value === 'custom';
+  document.getElementById('dash-from').style.display = custom ? 'inline-block' : 'none';
+  document.getElementById('dash-to').style.display = custom ? 'inline-block' : 'none';
+});
+
+function periodFilteredTxns(){
+  const period = document.getElementById('dash-period').value;
+  const now = new Date();
+  let from, to;
+  if(period==='daily'){ from = to = todayISO(); }
+  else if(period==='weekly'){
+    const d = new Date(now); const day = d.getDay();
+    const monday = new Date(d); monday.setDate(d.getDate() - ((day+6)%7));
+    from = monday.toISOString().slice(0,10); to = todayISO();
+  } else if(period==='monthly'){
+    from = now.toISOString().slice(0,7)+'-01'; to = todayISO();
+  } else if(period==='yearly'){
+    from = now.getFullYear()+'-01-01'; to = todayISO();
+  } else {
+    from = document.getElementById('dash-from').value || '0000-01-01';
+    to = document.getElementById('dash-to').value || '9999-12-31';
+  }
+  return TXNS.filter(t=> t.date >= from && t.date <= to);
+}
+
+function refreshDashMemberOptions(){
+  const memberSel = document.getElementById('dash-member');
+  const current = memberSel.value;
+  memberSel.innerHTML = '<option value="">All Members</option>';
+  MEMBERS.filter(m=>m.active).forEach(m=>{
+    const o=document.createElement('option'); o.value=m.name; o.textContent=m.name; memberSel.appendChild(o);
+  });
+  memberSel.value = current;
+}
+
+function renderDashboard(){
+  refreshDashMemberOptions();
+  const memberFilter = document.getElementById('dash-member').value;
+
+  // "All Members" view excludes internal transfers from the combined totals
+  // (they're not real family income/expense, just money moving between
+  // members). A single member's view keeps transfers, since a transfer is
+  // real income/expense for that individual.
+  let filtered = periodFilteredTxns();
+  if(memberFilter) filtered = filtered.filter(t=>t.member===memberFilter);
+  else filtered = excludeTransfers(filtered);
+  const totals = computeTotals(filtered);
+
+  let allList = memberFilter ? TXNS.filter(t=>t.member===memberFilter) : excludeTransfers(TXNS);
+  const allTotals = computeTotals(allList);
+
+  const today = todayISO();
+  let todayList = TXNS.filter(t=>t.date===today);
+  todayList = memberFilter ? todayList.filter(t=>t.member===memberFilter) : excludeTransfers(todayList);
+  const todayTotals = computeTotals(todayList);
+
+  animateNumber(document.getElementById('d-total-income'), totals.income);
+  animateNumber(document.getElementById('d-total-expense'), totals.expense);
+  animateNumber(document.getElementById('d-balance'), allTotals.balance);
+  animateNumber(document.getElementById('d-savings'), totals.income - totals.expense);
+  animateNumber(document.getElementById('d-today-income'), todayTotals.income);
+  animateNumber(document.getElementById('d-today-expense'), todayTotals.expense);
+
+  // income vs expense bar
+  const maxVal = Math.max(totals.income, totals.expense, 1);
+  const incPct = Math.round((totals.income/maxVal)*100);
+  const expPct = Math.round((totals.expense/maxVal)*100);
+  document.getElementById('chart-inc-exp').innerHTML = `
+    <div class="bar-col"><div class="bar-val">${fmt(totals.income)}</div><div class="bar inc" style="height:${Math.max(incPct,4)}%;"></div><div class="bar-lbl">Income</div></div>
+    <div class="bar-col"><div class="bar-val">${fmt(totals.expense)}</div><div class="bar exp" style="height:${Math.max(expPct,4)}%;"></div><div class="bar-lbl">Expense</div></div>
+  `;
+
+  renderTrendChart(memberFilter);
+  renderCategoryChart('chart-cat-expense', filtered.filter(t=>t.type==='Expense'), 'expense');
+  renderCategoryChart('chart-cat-income', filtered.filter(t=>t.type==='Income'), 'income');
+  renderPieChart('pie-cat-expense', filtered.filter(t=>t.type==='Expense'));
+  renderPieChart('pie-cat-income', filtered.filter(t=>t.type==='Income'));
+}
+
+function renderPieChart(containerId, list){
+  const container = document.getElementById(containerId);
+  const totals = {};
+  list.forEach(t=>{ totals[t.category] = (totals[t.category]||0) + t.amount; });
+  const entries = Object.entries(totals).sort((a,b)=>b[1]-a[1]);
+  if(entries.length===0){ container.innerHTML = ''; return; }
+  const total = entries.reduce((s,[,v])=>s+v,0);
+
+  const cx=60, cy=60, r=56;
+  let angleStart = -90; // start at top
+  let paths = '';
+  entries.forEach(([cat, amt], i)=>{
+    const pct = amt/total;
+    const angleEnd = angleStart + pct*360;
+    const color = PIE_PALETTE[i % PIE_PALETTE.length];
+    if(entries.length===1){
+      paths += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}"></circle>`;
+    }else{
+      const largeArc = (angleEnd-angleStart) > 180 ? 1 : 0;
+      const p1 = polarPoint(cx,cy,r,angleStart);
+      const p2 = polarPoint(cx,cy,r,angleEnd);
+      paths += `<path d="M${cx},${cy} L${p1.x},${p1.y} A${r},${r} 0 ${largeArc} 1 ${p2.x},${p2.y} Z" fill="${color}"></path>`;
+    }
+    angleStart = angleEnd;
+  });
+
+  const legend = entries.map(([cat, amt], i)=>{
+    const pct = Math.round((amt/total)*100);
+    const color = PIE_PALETTE[i % PIE_PALETTE.length];
+    return `<div class="leg-row"><span class="leg-dot" style="background:${color};"></span><span class="leg-name">${CATEGORY_ICONS[cat]||'🔖'} ${cat}</span><span class="leg-pct">${pct}%</span></div>`;
+  }).join('');
+
+  container.innerHTML = `
+    <div class="pie-wrap">
+      <svg class="pie-svg" width="120" height="120" viewBox="0 0 120 120">${paths}</svg>
+      <div class="pie-legend">${legend}</div>
+    </div>
+  `;
+}
+function polarPoint(cx, cy, r, angleDeg){
+  const rad = (angleDeg * Math.PI) / 180;
+  return { x: cx + r*Math.cos(rad), y: cy + r*Math.sin(rad) };
+}
+
+function renderTrendChart(memberFilter){
+  const svg = document.getElementById('chart-trend');
+  const months = [];
+  const now = new Date();
+  for(let i=5;i>=0;i--){
+    const d = new Date(now.getFullYear(), now.getMonth()-i, 1);
+    months.push({key:d.toISOString().slice(0,7), label:d.toLocaleString(undefined,{month:'short'})});
+  }
+  const values = months.map(m => {
+    let list = TXNS.filter(t=>t.type==='Expense' && t.date.slice(0,7)===m.key);
+    list = memberFilter ? list.filter(t=>t.member===memberFilter) : excludeTransfers(list);
+    return list.reduce((s,t)=>s+t.amount,0);
+  });
+  const max = Math.max(...values, 1);
+  const w=300, h=90, pad=10;
+  const stepX = (w-2*pad)/(months.length-1);
+  const pts = values.map((v,i)=>{
+    const x = pad + i*stepX;
+    const y = h - pad - (v/max)*(h-2*pad);
+    return [x,y];
+  });
+  const polyline = pts.map(p=>p.join(',')).join(' ');
+  let svgHtml = `<polyline points="${polyline}" fill="none" stroke="var(--expense)" stroke-width="2.5" />`;
+  pts.forEach((p,i)=>{ svgHtml += `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--expense)"></circle>`; });
+  months.forEach((m,i)=>{ svgHtml += `<text x="${pad+i*stepX}" y="${h+8}" font-size="9" fill="var(--text-soft)" text-anchor="middle">${m.label}</text>`; });
+  svg.setAttribute('viewBox', `0 0 ${w} ${h+18}`);
+  svg.innerHTML = svgHtml;
+}
+
+function renderCategoryChart(containerId, list, kind){
+  const container = document.getElementById(containerId);
+  const totals = {};
+  list.forEach(t=>{ totals[t.category] = (totals[t.category]||0) + t.amount; });
+  const entries = Object.entries(totals).sort((a,b)=>b[1]-a[1]);
+  if(entries.length===0){ container.innerHTML = '<div class="empty-state" style="padding:16px 0;"><div class="big">📭</div>No data for this period.</div>'; return; }
+  const max = entries[0][1];
+  container.innerHTML = entries.map(([cat, amt])=>{
+    const pct = Math.round((amt/max)*100);
+    return `<div class="cat-bar-row">
+      <div class="top"><span class="name">${CATEGORY_ICONS[cat]||'🔖'} ${cat}</span><span class="amt">${fmt(amt)}</span></div>
+      <div class="cat-bar-track"><div class="cat-bar-fill ${kind}" style="width:${pct}%;"></div></div>
+    </div>`;
+  }).join('');
+}
+
+/* ========================================================================
+   FAMILY
+   ======================================================================== */
+function renderFamily(){
+  const container = document.getElementById('family-list');
+  container.innerHTML = '';
+  const activeMembers = MEMBERS.filter(m=>m.active);
+  if(activeMembers.length===0){ container.innerHTML = '<div class="empty-state">No family members yet.</div>'; return; }
+  activeMembers.forEach(m=>{
+    const list = TXNS.filter(t=>t.member===m.name);
+    const totals = computeTotals(list);
+    const div = document.createElement('div');
+    div.className = 'member-card';
+    div.innerHTML = `
+      <div class="member-avatar">${avatarHtml(m)}</div>
+      <div style="flex:1;min-width:0;">
+        <div class="m-name">${m.name}</div>
+        <div class="m-stats">Income ${fmt(totals.income)} · Expense ${fmt(totals.expense)}</div>
+      </div>
+      <div class="m-bal">${fmt(totals.balance)}<br><span style="font-weight:500;color:var(--text-soft);font-size:11px;">balance</span></div>
+      <button class="member-edit-btn" title="Edit member">✏️</button>
+    `;
+    div.querySelector('.member-avatar').onclick = ()=> openMemberDetail(m.name);
+    div.querySelector('.m-name').parentElement.onclick = ()=> openMemberDetail(m.name);
+    div.querySelector('.m-bal').onclick = ()=> openMemberDetail(m.name);
+    div.querySelector('.member-edit-btn').onclick = (e)=>{ e.stopPropagation(); openMemberEdit(m.name); };
+    container.appendChild(div);
+  });
+}
+
+function openMemberDetail(name){
+  const list = TXNS.filter(t=>t.member===name).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
+  const totals = computeTotals(list);
+  document.getElementById('member-detail-title').textContent = name;
+  const now = new Date();
+  const monthKey = now.toISOString().slice(0,7);
+  const monthList = list.filter(t=>t.date.slice(0,7)===monthKey);
+  const monthTotals = computeTotals(monthList);
+
+  const body = document.getElementById('member-detail-body');
+  body.innerHTML = `
+    <div class="stat-grid" style="margin-bottom:16px;">
+      <div class="stat-card"><div class="lbl">Total Income</div><div class="val" style="color:var(--income);">${fmt(totals.income)}</div></div>
+      <div class="stat-card"><div class="lbl">Total Expense</div><div class="val" style="color:var(--expense);">${fmt(totals.expense)}</div></div>
+      <div class="stat-card"><div class="lbl">Balance</div><div class="val" style="color:var(--primary);">${fmt(totals.balance)}</div></div>
+      <div class="stat-card"><div class="lbl">This Month Savings</div><div class="val">${fmt(monthTotals.income-monthTotals.expense)}</div></div>
+    </div>
+    <div class="section-title" style="margin-top:0;">Transaction history</div>
+    <div class="card" id="member-txn-list"></div>
+  `;
+  const listEl = body.querySelector('#member-txn-list');
+  if(list.length===0){
+    listEl.innerHTML = '<div class="empty-state"><div class="big">🧾</div>No transactions yet for '+name+'.</div>';
+  }else{
+    list.slice(0,25).forEach(t=> listEl.appendChild(txnItemEl(t)));
+  }
+  openModal('modal-member-detail');
+}
+
+let __pendingAvatarData = undefined; // undefined = unchanged, null = removed, dataURL = new photo
+
+function openMemberEdit(name){
+  const existing = name ? MEMBERS.find(m=>m.name===name) : null;
+  __pendingAvatarData = undefined;
+  document.getElementById('member-edit-title').textContent = existing ? 'Edit Member' : 'Add Member';
+  document.getElementById('member-edit-original-name').value = existing ? existing.name : '';
+  document.getElementById('member-edit-name').value = existing ? existing.name : '';
+  document.getElementById('member-edit-avatar-preview').innerHTML = avatarHtml(existing);
+  document.getElementById('member-edit-remove-photo').style.display = (existing && existing.avatar) ? 'inline-block' : 'none';
+  document.getElementById('member-edit-delete-btn').style.display = existing ? 'block' : 'none';
+  document.getElementById('member-edit-avatar-input').value = '';
+  openModal('modal-member-edit');
+}
+
+function handleAvatarFile(file){
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = (e)=>{
+    const img = new Image();
+    img.onload = ()=>{
+      // Crop to a centered square, then downscale — keeps storage small (like a WhatsApp DP).
+      const size = 200;
+      const canvas = document.createElement('canvas');
+      canvas.width = size; canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const side = Math.min(img.width, img.height);
+      const sx = (img.width - side)/2, sy = (img.height - side)/2;
+      ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      __pendingAvatarData = dataUrl;
+      document.getElementById('member-edit-avatar-preview').innerHTML = `<img src="${dataUrl}">`;
+      document.getElementById('member-edit-remove-photo').style.display = 'inline-block';
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+function removeAvatarPreview(){
+  __pendingAvatarData = null;
+  document.getElementById('member-edit-avatar-preview').innerHTML = avatarHtml({name: document.getElementById('member-edit-name').value});
+  document.getElementById('member-edit-remove-photo').style.display = 'none';
+}
+
+async function saveMemberEdit(){
+  const originalName = document.getElementById('member-edit-original-name').value;
+  const newName = document.getElementById('member-edit-name').value.trim();
+  if(!newName){ showToast('Please enter a name'); return; }
+
+  if(originalName){
+    // Editing an existing member
+    if(newName !== originalName && MEMBERS.some(m=>m.name===newName)){
+      showToast('That name is already used by another member'); return;
+    }
+    const m = MEMBERS.find(x=>x.name===originalName);
+    m.name = newName;
+    if(__pendingAvatarData !== undefined) m.avatar = __pendingAvatarData;
+    if(newName !== originalName){
+      TXNS.forEach(t=>{ if(t.member===originalName) t.member = newName; });
+      await saveTxns();
+    }
+  }else{
+    // Adding a new member
+    if(MEMBERS.some(m=>m.name===newName)){ showToast('A member with that name already exists'); return; }
+    MEMBERS.push({id:'m'+Date.now(), name:newName, active:true, avatar: __pendingAvatarData || null});
+  }
+  await saveMembers();
+  closeModal('modal-member-edit');
+  showToast('Saved');
+  renderFamily(); renderHome(); renderTransactions(); renderDashboard();
+}
+
+async function deleteMemberFromEdit(){
+  const originalName = document.getElementById('member-edit-original-name').value;
+  if(!originalName) return;
+  const txnCount = TXNS.filter(t=>t.member===originalName).length;
+  const warn = txnCount>0
+    ? `Remove ${originalName} from Family? Their ${txnCount} past transaction(s) will stay in your history, but they'll no longer appear in the member list.`
+    : `Remove ${originalName} from Family?`;
+  if(!confirm(warn)) return;
+  MEMBERS = MEMBERS.filter(m=>m.name!==originalName);
+  await saveMembers();
+  closeModal('modal-member-edit');
+  showToast('Member removed');
+  renderFamily(); renderHome(); renderTransactions(); renderDashboard();
+}
+
+/* ========================================================================
+   SETTINGS
+   ======================================================================== */
+function applyTheme(){
+  document.documentElement.removeAttribute('data-theme');
+  document.body.removeAttribute('data-theme');
+  if(SETTINGS.darkMode){ document.body.setAttribute('data-theme','dark'); }
+  document.getElementById('dark-switch').classList.toggle('on', !!SETTINGS.darkMode);
+  document.getElementById('darkToggleBtn').textContent = SETTINGS.darkMode ? '☀️' : '🌙';
+}
+async function toggleDarkMode(){
+  SETTINGS.darkMode = !SETTINGS.darkMode;
+  await saveSettings();
+  applyTheme();
+}
+async function setCurrency(sym){
+  SETTINGS.currency = sym;
+  await saveSettings();
+  renderHome(); renderTransactions(); renderDashboard(); renderFamily();
+}
+
+async function backupData(){
+  const payload = { transactions: TXNS, members: MEMBERS, settings: SETTINGS, exportedAt: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+  downloadBlob(blob, 'ghar_khata_backup_'+todayISO()+'.json');
+  showToast('Backup downloaded');
+}
+async function restoreData(file){
+  if(!file) return;
+  try{
+    const text = await file.text();
+    const data = JSON.parse(text);
+    if(data.transactions) TXNS = data.transactions;
+    if(data.members) MEMBERS = data.members;
+    if(data.settings) SETTINGS = data.settings;
+    await saveTxns(); await saveMembers(); await saveSettings();
+    applyTheme();
+    document.getElementById('currency-select').value = SETTINGS.currency;
+    renderHome(); renderTransactions(); renderDashboard(); renderFamily();
+    showToast('Data restored successfully');
+  }catch(e){
+    showToast('Restore failed: invalid file');
+  }
+}
+function downloadBlob(blob, filename){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+function openExportPicker(){
+  const sel = document.getElementById('export-member-select');
+  sel.innerHTML = '';
+  const allOpt = document.createElement('option');
+  allOpt.value = ''; allOpt.textContent = 'All Family Members';
+  sel.appendChild(allOpt);
+  MEMBERS.filter(m=>m.active).forEach(m=>{
+    const o = document.createElement('option'); o.value = m.name; o.textContent = m.name; sel.appendChild(o);
+  });
+  openModal('modal-export-picker');
+}
+function runExport(){
+  const member = document.getElementById('export-member-select').value;
+  closeModal('modal-export-picker');
+  exportExcel(member);
+}
+
+async function exportExcel(memberFilter){
+  if(typeof ExcelJS === 'undefined'){ showToast('Still loading — try again in a second'); return; }
+  const scopeTxns = memberFilter ? TXNS.filter(t=>t.member===memberFilter) : TXNS;
+  if(scopeTxns.length===0){ showToast(memberFilter ? `No transactions yet for ${memberFilter}` : 'No transactions to export yet'); return; }
+
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'Ghar Khata';
+  workbook.created = new Date();
+  const sheet = workbook.addWorksheet('Sheet1', { views: [{ showGridLines: false }] });
+
+  sheet.columns = [
+    { width: 27.27 }, { width: 19.73 }, { width: 17.73 }, { width: 18.36 },
+    { width: 16.18 }, { width: 13.54 }, { width: 14 }, { width: 17.63 },
+    { width: 15.73 }, { width: 16.45 }
+  ];
+
+  const headerLabels = ['TRANSACTION ID','Date','Time','TRANSACTION TYPE ','Transaction Mode',' Notes  {Optional}','Family Member ',' Expense','Income','Balance'];
+  const headerRow = sheet.addRow(headerLabels);
+  headerRow.height = 43.5;
+  headerRow.eachCell(cell=>{
+    cell.font = { name:'Calibri', size:14, bold:true, color:{ argb:'FFFFFFFF' } };
+    cell.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:'FF002060' } };
+    cell.alignment = { horizontal:'center', vertical:'center', wrapText:true };
+    cell.border = {
+      top:{style:'thin'}, left:{style:'thin'}, bottom:{style:'thin'}, right:{style:'thin'}
+    };
+  });
+
+  // Chronological order (oldest first) so the Balance column reads like a running ledger.
+  // When exporting a single member, their balance is calculated only from their own transactions.
+  const sorted = [...scopeTxns].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  let running = 0;
+  sorted.forEach(t=>{
+    running += (t.type==='Income' ? t.amount : -t.amount);
+    const row = sheet.addRow([
+      t.id,
+      t.date,
+      t.time,
+      t.type,
+      t.mode || 'Cash',
+      t.notes || '',
+      t.member,
+      t.type==='Expense' ? t.amount : null,
+      t.type==='Income' ? t.amount : null,
+      running
+    ]);
+    row.eachCell((cell, colNumber)=>{
+      cell.alignment = { horizontal: colNumber<=5 ? 'center' : (colNumber===6?'left':(colNumber===7?'center':'right')), vertical:'center' };
+      cell.border = { top:{style:'thin',color:{argb:'FFD9D9D9'}}, left:{style:'thin',color:{argb:'FFD9D9D9'}}, bottom:{style:'thin',color:{argb:'FFD9D9D9'}}, right:{style:'thin',color:{argb:'FFD9D9D9'}} };
+      if(colNumber>=8 && colNumber<=10) cell.numFmt = '#,##0.00';
+    });
+  });
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const scopeLabel = memberFilter ? memberFilter.replace(/\s+/g,'_') : 'all_members';
+  downloadBlob(blob, 'ghar_khata_'+scopeLabel+'_'+todayISO()+'.xlsx');
+  showToast('Excel file downloaded');
+}
+function exportPdf(){
+  const totals = computeTotals(excludeTransfers(TXNS));
+  const w = window.open('', '_blank');
+  const rows = [...TXNS].sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).map(t=>`<tr><td>${t.id}</td><td>${t.date}</td><td>${t.member}</td><td>${t.type}</td><td>${t.category}</td><td>${fmt(t.amount)}</td><td>${t.notes||''}</td></tr>`).join('');
+  w.document.write(`
+    <html><head><title>Ghar Khata Report</title>
+    <style>body{font-family:Arial,sans-serif;padding:24px;} h1{color:#1B7A43;} table{width:100%;border-collapse:collapse;margin-top:16px;} td,th{border:1px solid #ccc;padding:6px 8px;font-size:12px;text-align:left;} th{background:#E4F4EA;}</style>
+    </head><body>
+    <h1>Ghar Khata — Report</h1>
+    <p>Generated: ${new Date().toLocaleString()}</p>
+    <p><strong>Total Income:</strong> ${fmt(totals.income)} &nbsp; <strong>Total Expense:</strong> ${fmt(totals.expense)} &nbsp; <strong>Balance:</strong> ${fmt(totals.balance)}</p>
+    <table><tr><th>ID</th><th>Date</th><th>Member</th><th>Type</th><th>Category</th><th>Amount</th><th>Notes</th></tr>${rows}</table>
+    </body></html>
+  `);
+  w.document.close();
+  setTimeout(()=> w.print(), 400);
+}
+
+/* ========================================================================
+   INIT
+   ======================================================================== */
+document.getElementById('darkToggleBtn').addEventListener('click', toggleDarkMode);
+
+async function init(){
+  await loadAll();
+  applyTheme();
+  document.getElementById('currency-select').value = SETTINGS.currency;
+  setTxnType('Income');
+  setTxnMode('Cash');
+  renderHome();
+  renderTransactions();
+  renderDashboard();
+  renderFamily();
+  if(cloudAvailable()){
+    if(FAMILY_CODE){
+      startCloudListener();
+    }else{
+      setTimeout(()=> openModal('modal-family-setup'), 600);
+    }
+  }
+}
+init();
+
+/* ========================================================================
+   PWA: SERVICE WORKER + INSTALL PROMPT
+   ======================================================================== */
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW registration failed', err));
+  });
+}
+
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  const card = document.getElementById('install-card');
+  if(card) card.style.display = 'flex';
+});
+async function installApp(){
+  if(!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  const choice = await deferredInstallPrompt.userChoice;
+  const card = document.getElementById('install-card');
+  if(choice.outcome === 'accepted'){
+    showToast('App installed');
+    if(card) card.style.display = 'none';
+  }
+  deferredInstallPrompt = null;
+}
+window.addEventListener('appinstalled', () => {
+  const card = document.getElementById('install-card');
+  if(card) card.style.display = 'none';
+});
+</script>
+</body>
+</html>

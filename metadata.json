@@ -1,0 +1,6 @@
+{
+  "name": "Ghar Khata",
+  "description": "Track family income and expenses in seconds, with dashboards everyone can understand.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
